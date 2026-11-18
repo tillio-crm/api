@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace TillioCrm\Api;
 
 /**
- * KOMPLETNA mapa tras API v2 (243 trasy, kontrakt 2.17.0) na metody SDK -
+ * KOMPLETNA mapa tras API v2 (276 tras, kontrakt 2.26.0) na metody SDK -
  * kręgosłup gwarancji
  * pokrycia 100% tras. Test `RouteCoverageTest` pilnuje, żeby każdy wpis
  * wskazywał istniejącą, publiczną metodę, a po pobraniu specyfikacji instancji
@@ -28,6 +28,7 @@ final class RouteMap
         'GET /v2/whoami' => self::CLIENT . '::whoami',
         'GET /v2/selfcheck' => self::CLIENT . '::selfcheck',
         'GET /v2/modules' => self::CLIENT . '::modules',
+        'PUT /v2/modules/{id}' => self::CLIENT . '::updateModule',
 
         // --- Kontrahenci + adresy (adres to LISTA adresów z typeId) ---------------
         'GET /v2/contractors' => self::R . 'Contractors::list',
@@ -121,6 +122,9 @@ final class RouteMap
         'PUT /v2/tasks/{id}/comments/{commentId}' => self::R . 'Tasks::updateComment',
         'GET /v2/tasks/{id}/attachments' => self::R . 'Tasks::attachments',
         'POST /v2/tasks/{id}/attachments' => self::R . 'Tasks::addAttachment',
+        // Odczyt szablonów zadań (>= 2.23.0).
+        'GET /v2/task/templates' => self::R . 'Tasks::templates',
+        'GET /v2/task/templates/{id}' => self::R . 'Tasks::getTemplate',
         'POST /v2/task/templates' => self::R . 'Tasks::createTemplate',
         'GET /v2/task/template/categories' => self::R . 'Tasks::templateCategories',
         'POST /v2/task/template/categories' => self::R . 'Tasks::createTemplateCategory',
@@ -158,6 +162,9 @@ final class RouteMap
         // --- Użytkownicy (POST nieponawialny: hasło startowe jednorazowe) ----------
         'GET /v2/users' => self::R . 'Users::list',
         'POST /v2/users' => self::R . 'Users::create',
+        // Odczyt i edycja jednego użytkownika (>= 2.23.0).
+        'GET /v2/users/{id}' => self::R . 'Users::get',
+        'PUT /v2/users/{id}' => self::R . 'Users::update',
         // Agregaty logowań na osobnej trasie, żeby lista użytkowników była lekka (>= 2.16.0).
         'GET /v2/users/activity' => self::R . 'Users::activity',
         'GET /v2/users/{id}/activity' => self::R . 'Users::getActivity',
@@ -180,6 +187,8 @@ final class RouteMap
         'POST /v2/document/categories' => self::R . 'GeneratedDocuments::createCategory',
         'PUT /v2/document/categories/{id}' => self::R . 'GeneratedDocuments::updateCategory',
         'GET /v2/document/numerations' => self::R . 'GeneratedDocuments::numerations',
+        'POST /v2/document/numerations' => self::R . 'GeneratedDocuments::createNumeration',
+        'PUT /v2/document/numerations/{id}' => self::R . 'GeneratedDocuments::updateNumeration',
         'GET /v2/contractors/{contractorId}/documents' => self::R . 'GeneratedDocuments::list',
         'POST /v2/contractors/{contractorId}/documents' => self::R . 'GeneratedDocuments::create',
         'GET /v2/documents/{id}' => self::R . 'GeneratedDocuments::get',
@@ -218,6 +227,35 @@ final class RouteMap
         'GET /v2/calendars/{id}/events' => self::R . 'Calendars::events',
         'POST /v2/calendars/{id}/events' => self::R . 'Calendars::createEvent',
         'GET /v2/calendar/types' => self::R . 'Dictionaries::calendarTypes',
+        'GET /v2/calendar/event-types' => self::R . 'Dictionaries::calendarEventTypes',
+        'POST /v2/calendar/event-types' => self::R . 'Dictionaries::createCalendarEventType',
+        'PUT /v2/calendar/event-types/{id}' => self::R . 'Dictionaries::updateCalendarEventType',
+
+        // --- Cele (>= 2.24.0) --------------------------------------------------------
+        'GET /v2/goal/templates' => self::R . 'Goals::templates',
+        'GET /v2/goals' => self::R . 'Goals::list',
+        'POST /v2/goals' => self::R . 'Goals::create',
+        'GET /v2/goals/{id}' => self::R . 'Goals::get',
+        'PUT /v2/goals/{id}' => self::R . 'Goals::update',
+
+        // --- Pulpity (>= 2.25.0) -----------------------------------------------------
+        'GET /v2/dashboards' => self::R . 'Dashboards::list',
+        'POST /v2/dashboards' => self::R . 'Dashboards::create',
+        'GET /v2/dashboards/{id}' => self::R . 'Dashboards::get',
+        'PUT /v2/dashboards/{id}' => self::R . 'Dashboards::update',
+        'POST /v2/dashboards/{id}/duplicate' => self::R . 'Dashboards::duplicate',
+        'POST /v2/dashboards/{id}/widgets' => self::R . 'Dashboards::addWidgets',
+        'PUT /v2/dashboards/{id}/widgets' => self::R . 'Dashboards::setWidgets',
+        'PUT /v2/dashboards/{id}/widgets/{widgetId}' => self::R . 'Dashboards::updateWidget',
+        'GET /v2/dashboard/widget-templates' => self::R . 'Dashboards::widgetTemplates',
+        'GET /v2/dashboard/widget-fields' => self::R . 'Dashboards::widgetFields',
+
+        // --- Automatyzacje (odczyt >= 2.24.0, zapis >= 2.26.0) -----------------------
+        'GET /v2/automations' => self::R . 'Automations::list',
+        'POST /v2/automations' => self::R . 'Automations::create',
+        'GET /v2/automations/{id}' => self::R . 'Automations::get',
+        'PUT /v2/automations/{id}' => self::R . 'Automations::update',
+        'GET /v2/automation/fields' => self::R . 'Automations::fields',
 
         // --- Telefonia: połączenia, SMS, lookup po numerze (>= 2.10.0)
         //     i po adresie (>= 2.15.0), integracja (>= 2.11.0) -----------------------
@@ -301,6 +339,7 @@ final class RouteMap
         'GET /v2/pipeline/funnels' => self::R . 'Dictionaries::pipelineFunnels',
         'POST /v2/pipeline/funnels' => self::R . 'Dictionaries::createPipelineFunnel',
         'PUT /v2/pipeline/funnels/{id}' => self::R . 'Dictionaries::updatePipelineFunnel',
+        'GET /v2/pipeline/funnels/{id}/stages' => self::R . 'Dictionaries::pipelineFunnelStages',
         'POST /v2/pipeline/funnels/{id}/stages' => self::R . 'Dictionaries::createPipelineStage',
         'PUT /v2/pipeline/stages/{id}' => self::R . 'Dictionaries::updatePipelineStage',
         'GET /v2/lead/statuses' => self::R . 'Dictionaries::leadProcesses',
@@ -313,6 +352,9 @@ final class RouteMap
         'GET /v2/lead/tags' => self::R . 'Dictionaries::leadTags',
         'GET /v2/lead/status-change-reasons' => self::R . 'Dictionaries::leadStatusChangeReasons',
         'GET /v2/pipeline/status-change-reasons' => self::R . 'Dictionaries::pipelineStatusChangeReasons',
+        // Zapis powodów wygranej i przegranej szansy (>= 2.23.0).
+        'POST /v2/pipeline/status-change-reasons' => self::R . 'Dictionaries::createPipelineStatusChangeReason',
+        'PUT /v2/pipeline/status-change-reasons/{id}' => self::R . 'Dictionaries::updatePipelineStatusChangeReason',
         'GET /v2/currencies' => self::R . 'Dictionaries::currencies',
     ];
 }

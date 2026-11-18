@@ -6,7 +6,8 @@ namespace TillioCrm\Api\Dto;
 
 /**
  * Produkt do zapisu - named arguments, null = nie wysyłaj pola.
- * Przy tworzeniu API wymaga `name`. Kwoty (`price`, `taxRate`) jako stringi
+ * Przy tworzeniu API wymaga `name` i od API 2.23.0 także `groupId` (grupa
+ * produktów z `productGroups()->list()`; brak = 422 `body.required`). Kwoty (`price`, `taxRate`) jako stringi
  * dziesiętne (`"1999.90"`), nie floaty.
  *
  *     new ProductInput(name: 'Licencja PRO', sku: 'LIC-PRO', price: '499.00')

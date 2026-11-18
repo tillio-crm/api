@@ -7,6 +7,7 @@ namespace TillioCrm\Api\Resources;
 use TillioCrm\Api\Dto\Calendar;
 use TillioCrm\Api\Dto\CalendarEvent;
 use TillioCrm\Api\Dto\CalendarEventInput;
+use TillioCrm\Api\Dto\Cast;
 use TillioCrm\Api\Page;
 
 /**
@@ -97,12 +98,17 @@ final readonly class Calendars extends Resource
      *         contractorId: 42,
      *     ));
      *
+     * Od API 2.22.0 wydarzenie z `sendNotifications`, którego CRM nie potrafi
+     * rozesłać (konto klucza API bez strefy czasowej), zapisuje się bez zaproszeń
+     * zamiast kończyć 500 - powód w `CalendarEvent::$warnings['sendNotifications']`.
+     * Nie ponawiaj wtedy żądania: wydarzenie już istnieje.
+     *
      * @param CalendarEventInput|array<string, mixed> $input
      */
     public function createEvent(int $calendarId, CalendarEventInput|array $input): CalendarEvent
     {
-        return CalendarEvent::fromArray(self::single(
-            $this->client->post(sprintf('v2/calendars/%d/events', $calendarId), self::payload($input)),
-        ));
+        $response = $this->client->post(sprintf('v2/calendars/%d/events', $calendarId), self::payload($input));
+
+        return CalendarEvent::fromArray(self::single($response), Cast::map($response->info()['warnings'] ?? null));
     }
 }

@@ -17,6 +17,13 @@ final readonly class Contractor
      * @param array<string, mixed> $customField wartości pól niestandardowych: klucz => wartość
      * @param list<Address>        $address     LISTA adresów (każdy z addressTypeId)
      * @param array<string, mixed> $raw         pełny rekord z API
+     *
+     * Pola od `$lastDoneTaskAt` do `$activeAgreementsCount` pochodzą z hurtowni CRM (API >= 2.23.0):
+     * daty ostatniej i pierwszej interakcji (notatka, telefon, mail, spotkanie), ostatniego
+     * wykonanego i najbliższego zadania, ostatniej notatki, data zamknięcia ostatniej szansy
+     * (`Y-m-d`) i liczniki powiązanych kontaktów, szans, zamówień, usług i umów. CRM wylicza je
+     * w tle, więc mogą chwilę odstawać od bieżącego stanu; null = brak danych albo starsza instancja.
+     * @param array<string, mixed>|null $acl ACL rekordu `{userIds, departmentIds, groupIds}` z CRM; null = bez ograniczeń. Do respektowania ograniczeń dostępu po stronie konsumenta
      */
     public function __construct(
         public int $id,
@@ -51,6 +58,29 @@ final readonly class Contractor
         public array $address,
         public ?string $url,
         public array $raw = [],
+        public ?string $lastDoneTaskAt = null,
+        public ?string $nextTaskAt = null,
+        public ?string $lastNoteAt = null,
+        public ?string $lastInteractionAt = null,
+        public ?string $lastPhoneAt = null,
+        public ?string $lastEmailAt = null,
+        public ?string $lastMeetingAt = null,
+        public ?string $firstInteractionAt = null,
+        public ?string $firstPhoneAt = null,
+        public ?string $firstEmailAt = null,
+        public ?string $firstMeetingAt = null,
+        public ?int $contactsCount = null,
+        public ?int $activeContactsCount = null,
+        public ?int $opportunitiesCount = null,
+        public ?int $activeOpportunitiesCount = null,
+        public ?string $lastOpportunityCloseDate = null,
+        public ?int $ordersCount = null,
+        public ?int $activeOrdersCount = null,
+        public ?int $servicesCount = null,
+        public ?int $servicesWithoutAgreementCount = null,
+        public ?int $agreementsCount = null,
+        public ?int $activeAgreementsCount = null,
+        public ?array $acl = null,
     ) {
     }
 
@@ -92,6 +122,29 @@ final readonly class Contractor
             address: array_map(Address::fromArray(...), Cast::rows($row['address'] ?? null)),
             url: Cast::string($row['url'] ?? null),
             raw: $row,
+            lastDoneTaskAt: Cast::string($row['lastDoneTaskAt'] ?? null),
+            nextTaskAt: Cast::string($row['nextTaskAt'] ?? null),
+            lastNoteAt: Cast::string($row['lastNoteAt'] ?? null),
+            lastInteractionAt: Cast::string($row['lastInteractionAt'] ?? null),
+            lastPhoneAt: Cast::string($row['lastPhoneAt'] ?? null),
+            lastEmailAt: Cast::string($row['lastEmailAt'] ?? null),
+            lastMeetingAt: Cast::string($row['lastMeetingAt'] ?? null),
+            firstInteractionAt: Cast::string($row['firstInteractionAt'] ?? null),
+            firstPhoneAt: Cast::string($row['firstPhoneAt'] ?? null),
+            firstEmailAt: Cast::string($row['firstEmailAt'] ?? null),
+            firstMeetingAt: Cast::string($row['firstMeetingAt'] ?? null),
+            contactsCount: Cast::int($row['contactsCount'] ?? null),
+            activeContactsCount: Cast::int($row['activeContactsCount'] ?? null),
+            opportunitiesCount: Cast::int($row['opportunitiesCount'] ?? null),
+            activeOpportunitiesCount: Cast::int($row['activeOpportunitiesCount'] ?? null),
+            lastOpportunityCloseDate: Cast::string($row['lastOpportunityCloseDate'] ?? null),
+            ordersCount: Cast::int($row['ordersCount'] ?? null),
+            activeOrdersCount: Cast::int($row['activeOrdersCount'] ?? null),
+            servicesCount: Cast::int($row['servicesCount'] ?? null),
+            servicesWithoutAgreementCount: Cast::int($row['servicesWithoutAgreementCount'] ?? null),
+            agreementsCount: Cast::int($row['agreementsCount'] ?? null),
+            activeAgreementsCount: Cast::int($row['activeAgreementsCount'] ?? null),
+            acl: Cast::mapOrNull($row['acl'] ?? null),
         );
     }
 

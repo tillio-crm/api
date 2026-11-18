@@ -20,6 +20,7 @@ final readonly class CustomFieldDefinition
      *                                               notatek, procesy zgłoszeń, lejki...) - tylko encje
      *                                               z przypisaniami pól
      * @param array<string, mixed>       $raw        pełny rekord z API
+     * @param array<string, mixed>|null $editableBy kto widzi i edytuje pole `{userIds, departmentIds, groupIds}`; null = wszyscy (symetryczne z `CustomFieldInput::$editableBy`)
      */
     public function __construct(
         public ?string $key,
@@ -32,6 +33,7 @@ final readonly class CustomFieldDefinition
         public array $options,
         public array $assignedTo,
         public array $raw = [],
+        public ?array $editableBy = null,
     ) {
     }
 
@@ -51,6 +53,7 @@ final readonly class CustomFieldDefinition
             options: Cast::rows($row['options'] ?? null),
             assignedTo: Cast::intList($row['assignedTo'] ?? null),
             raw: $row,
+            editableBy: Cast::mapOrNull($row['editableBy'] ?? null),
         );
     }
 

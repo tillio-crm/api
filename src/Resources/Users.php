@@ -8,6 +8,8 @@ use TillioCrm\Api\Dto\CreatedUser;
 use TillioCrm\Api\Dto\SystemUser;
 use TillioCrm\Api\Dto\UserActivity;
 use TillioCrm\Api\Dto\UserInput;
+use TillioCrm\Api\Dto\UserUpdateInput;
+use TillioCrm\Api\Dto\WriteResult;
 use TillioCrm\Api\Page;
 
 /**
@@ -21,10 +23,12 @@ final readonly class Users extends Resource
      * Filtry (komplet wg kontraktu): `id`, `firstName`, `lastName`, `email`
      * (LOGIN, dokładnie), `userStatusId`, `jobTitle` (zawiera), `contactPhone`
      * (zawiera, dosłownie po zapisie w bazie), `contactEmail` (dokładnie),
-     * `gender` (`male|female|unspecified`), `sort`/`sortDir`, `page`/`limit`.
+     * `gender` (`male|female|unspecified`), `departmentId`, `sort`/`sortDir`,
+     * `page`/`limit`.
      *
-     * `jobTitle`, `contactPhone`, `contactEmail` i `gender` wymagają API >= 2.16.0 -
-     * starsza instancja odrzuci nieznany parametr błędem 400.
+     * `jobTitle`, `contactPhone`, `contactEmail` i `gender` wymagają API >= 2.16.0,
+     * `departmentId` - API >= 2.23.0. Starsza instancja odrzuci nieznany parametr
+     * błędem 400.
      *
      * @param array<string, mixed> $filters
      *
@@ -48,8 +52,40 @@ final readonly class Users extends Resource
     }
 
     /**
+     * `GET /v2/users/{id}` - jeden użytkownik (API >= 2.23.0; starsza instancja
+     * odpowie 404). Konto techniczne i nieistniejące id to tak samo 404.
+     */
+    public function get(int $id): SystemUser
+    {
+        return SystemUser::fromArray(self::single($this->client->get('v2/users/' . $id)));
+    }
+
+    /**
+     * `PUT /v2/users/{id}` - zmiana imienia, nazwiska, stanowiska, działu, statusu,
+     * e-maila kontaktowego i ról konta (API >= 2.23.0) oraz zespołu lidera
+     * (`leaderOf`, API >= 2.24.0). Zmieniane są tylko podane pola; `roleIds`
+     * i `leaderOf` to KOMPLETNY stan docelowy.
+     *
+     * Zaktualizowany użytkownik w typowanym widoku:
+     * `SystemUser::fromArray($result->data)`; ostrzeżenia w `$result->warnings`.
+     *
+     * @param UserUpdateInput|array<string, mixed> $input
+     *
+     * @throws \TillioCrm\Api\Exception\UserLimitReachedException 409 - aktywacja konta przy
+     *                                                            wyczerpanym limicie licencji
+     */
+    public function update(int $id, UserUpdateInput|array $input): WriteResult
+    {
+        return WriteResult::fromResponse($this->client->put('v2/users/' . $id, self::payload($input)), 'userId');
+    }
+
+    /**
      * `POST /v2/users` - założenie konta. Wymagane `firstName`, `email`,
-     * `userStatusId`, `roleId`.
+     * `userStatusId` i `roleIds` (na API < 2.23.0 zamiast `roleIds` - `roleId`).
+     *
+     * Hasło startowe wraca w {@see CreatedUser::$temporaryPassword} TYLKO przy
+     * `returnPassword: true` (API >= 2.23.0). Bez tej flagi API 2.23.0 hasła
+     * nie zwraca (wychodzi null), starsze API zwraca je zawsze.
      *
      * NIEPONAWIALNE (celowo, na poziomie transportu): odpowiedź niesie
      * JEDNORAZOWE hasło startowe ({@see CreatedUser}), a powtórka po timeoutcie,

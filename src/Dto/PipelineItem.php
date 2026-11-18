@@ -37,6 +37,13 @@ final readonly class PipelineItem
      *                                               (z `customField`, bez `address`) - tylko przy
      *                                               `include=contractor` (od API 2.17.0), patrz opis klasy
      * @param array<string, mixed> $raw              pełny rekord z API
+     *
+     * `$lastActivityAt` - ostatnia aktywność na szansie (API >= 2.22.0). Pola od `$lastDoneTaskAt`
+     * do `$meetingNotesCount` pochodzą z hurtowni CRM (API >= 2.23.0): zadania (ostatnie wykonane,
+     * najbliższe, liczniki), usługi i produkty (liczba i suma - kwoty jako stringi dziesiętne)
+     * oraz notatki (ostatnia, liczniki wg rodzaju). CRM wylicza je w tle, więc mogą chwilę
+     * odstawać od bieżącego stanu; null = brak danych albo starsza instancja.
+     * @param int|null $acl ZNACZNIK PRYWATNOŚCI (inny mechanizm niż obiektowy ACL): 0/null = publiczna, >0 = prywatna dla użytkownika o tym id
      */
     public function __construct(
         public int $id,
@@ -64,6 +71,22 @@ final readonly class PipelineItem
         public ?string $url,
         public ?Contractor $contractor,
         public array $raw = [],
+        public ?string $lastActivityAt = null,
+        public ?string $lastDoneTaskAt = null,
+        public ?string $nextTaskAt = null,
+        public ?int $tasksCount = null,
+        public ?int $tasksDoneCount = null,
+        public ?int $tasksUndoneCount = null,
+        public ?int $servicesCount = null,
+        public ?string $servicesTotal = null,
+        public ?int $productsCount = null,
+        public ?string $productsTotal = null,
+        public ?string $lastNoteAt = null,
+        public ?int $notesCount = null,
+        public ?int $phoneNotesCount = null,
+        public ?int $emailNotesCount = null,
+        public ?int $meetingNotesCount = null,
+        public ?int $acl = null,
     ) {
     }
 
@@ -98,6 +121,22 @@ final readonly class PipelineItem
             url: Cast::string($row['url'] ?? null),
             contractor: is_array($row['contractor'] ?? null) ? Contractor::fromArray(Cast::map($row['contractor'])) : null,
             raw: $row,
+            lastActivityAt: Cast::string($row['lastActivityAt'] ?? null),
+            lastDoneTaskAt: Cast::string($row['lastDoneTaskAt'] ?? null),
+            nextTaskAt: Cast::string($row['nextTaskAt'] ?? null),
+            tasksCount: Cast::int($row['tasksCount'] ?? null),
+            tasksDoneCount: Cast::int($row['tasksDoneCount'] ?? null),
+            tasksUndoneCount: Cast::int($row['tasksUndoneCount'] ?? null),
+            servicesCount: Cast::int($row['servicesCount'] ?? null),
+            servicesTotal: Cast::string($row['servicesTotal'] ?? null),
+            productsCount: Cast::int($row['productsCount'] ?? null),
+            productsTotal: Cast::string($row['productsTotal'] ?? null),
+            lastNoteAt: Cast::string($row['lastNoteAt'] ?? null),
+            notesCount: Cast::int($row['notesCount'] ?? null),
+            phoneNotesCount: Cast::int($row['phoneNotesCount'] ?? null),
+            emailNotesCount: Cast::int($row['emailNotesCount'] ?? null),
+            meetingNotesCount: Cast::int($row['meetingNotesCount'] ?? null),
+            acl: Cast::int($row['acl'] ?? null),
         );
     }
 

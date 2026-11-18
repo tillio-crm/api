@@ -39,7 +39,10 @@ final readonly class Contractors extends Resource
      * (`dictionaries()->contractorLegalForms()`), `ownerUserId`, `parentId`,
      * `employeesCount`, `revenueCurrency`, `updatedAfter`/`updatedBefore`,
      * `createdAfter`/`createdBefore`, `customField[klucz]`, `include=address`
-     * (dokleja adresy do rekordów), `sort`/`sortDir`, `page`/`limit`.
+     * (dokleja adresy do rekordów), `hasActiveOpportunities` (`true` = z otwartą
+     * szansą sprzedaży, `false` = bez żadnej otwartej; liczone na bieżąco, w odróżnieniu
+     * od `activeOpportunitiesCount` z hurtowni; API >= 2.24.0), `sort`/`sortDir`,
+     * `page`/`limit`.
      *
      * @param array<string, mixed> $filters
      *

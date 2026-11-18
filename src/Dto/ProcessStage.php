@@ -6,14 +6,17 @@ namespace TillioCrm\Api\Dto;
 
 /**
  * Etap procesu/lejka (odczyt) - wspólny kształt etapów procesów zgłoszeń,
- * lejków sprzedaży i statusów procesów leadowych. `probability` tylko w lejkach,
- * `type` (`default|qualified|disqualified`) tylko w procesach leadowych.
+ * lejków sprzedaży i statusów procesów leadowych. `probability` i `requiredFields`
+ * tylko w lejkach, `type` (`default|qualified|disqualified`) tylko w procesach leadowych.
  */
 final readonly class ProcessStage
 {
     /**
      * @param 'default'|'qualified'|'disqualified'|null $type tylko procesy leadowe
      * @param array<string, mixed>                      $raw  pełny rekord z API
+     * @param list<string>                              $requiredFields pola szansy i klucze pól niestandardowych
+     *                                                                  wymagane przed wejściem na etap (od API 2.24.0;
+     *                                                                  starsza instancja i procesy inne niż lejki: `[]`)
      */
     public function __construct(
         public int $id,
@@ -23,6 +26,7 @@ final readonly class ProcessStage
         public ?int $probability,
         public ?string $type,
         public array $raw = [],
+        public array $requiredFields = [],
     ) {
     }
 
@@ -42,6 +46,7 @@ final readonly class ProcessStage
             probability: Cast::int($row['probability'] ?? null),
             type: $type,
             raw: $row,
+            requiredFields: Cast::stringList($row['requiredFields'] ?? null),
         );
     }
 

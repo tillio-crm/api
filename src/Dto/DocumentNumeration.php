@@ -5,8 +5,9 @@ declare(strict_types=1);
 namespace TillioCrm\Api\Dto;
 
 /**
- * Schemat numeracji dokumentów generatora (tylko odczyt) - do wyboru
- * `numerationId` przy zakładaniu typu dokumentu.
+ * Schemat numeracji dokumentów generatora (odczyt) - do wyboru `numerationId`
+ * przy zakładaniu typu dokumentu. Zapis: {@see DocumentNumerationInput}
+ * (API >= 2.24.0).
  *
  * Dostępne od wersji API 2.4.0.
  */
@@ -14,7 +15,7 @@ final readonly class DocumentNumeration
 {
     /**
      * @param string|null          $schema      wzór numeru (np. `OF/[NR]/[MM]/[RRRR]`)
-     * @param string|null          $resetPeriod okres resetu licznika
+     * @param string|null          $resetPeriod okres resetu licznika: `year`, `month`; null = bez resetu
      * @param array<string, mixed> $raw         pełny rekord z API
      */
     public function __construct(

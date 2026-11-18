@@ -19,7 +19,7 @@ Zapis idzie przez `ProductInput` (`src/Dto/ProductInput.php`). Named arguments;
 | `sku` | `?string` | Symbol/kod magazynowy. Filtr `list(['sku' => ...])` oraz klucz `duplicateCheck`. |
 | `ean` | `?string` | Kod kreskowy EAN. Klucz `duplicateCheck` (nie ma filtra `list` po EAN). |
 | `externalId` | `?string` | Id z systemu zewnętrznego (ERP). GŁÓWNY klucz integracji: filtr `list` i klucz `duplicateCheck`. Produkty nie mają pól niestandardowych, więc to jedyny stały uchwyt na rekord spoza CRM. |
-| `groupId` | `?int` | Grupa produktowa. Rozwiąż z nazwy przez `productGroups()->list(['name' => ...])` albo `iterate()` (patrz playbook [product-groups](../product-groups/README.md)); nie zgaduj liczby. |
+| `groupId` | `?int` | Grupa produktowa; WYMAGANA przy tworzeniu od API 2.23.0 (brak = 422, jak w formularzu CRM). Rozwiąż z nazwy przez `productGroups()->list(['name' => ...])` albo `iterate()` (patrz playbook [product-groups](../product-groups/README.md)); nie zgaduj liczby. |
 | `measureId` | `?int` | Jednostka miary (szt., kg, ...). SDK NIE ma słownika jednostek - `measureId` przepisz z istniejącego produktu (`Product->measureId`, obok `Product->measure`) albo z panelu CRM; przy braku pewności pomiń. |
 | `price` | `?string` | Cena jako STRING dziesiętny (`"499.00"`), nie float. Pusty/`null` = bez ceny. |
 | `currency` | `?string` | Kod waluty (`"PLN"`). Dozwolone kody: `dictionaries()->currencies()`. |

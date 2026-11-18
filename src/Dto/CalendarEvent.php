@@ -21,6 +21,12 @@ final readonly class CalendarEvent
      *                                                   BYDAY, UNTIL); null = jednorazowe
      * @param list<CalendarAttendee>    $attendees      uczestnicy z odpowiedziami na zaproszenie
      * @param array<string, mixed>      $raw            pełny rekord z API
+     * @param array<string, mixed>      $warnings       `info.warnings` - wyłącznie w wyniku
+     *                                                   `calendars()->createEvent()` (API >= 2.22.0),
+     *                                                   np. `sendNotifications` z kodem
+     *                                                   `calendar.notificationsNotSent`: wydarzenie
+     *                                                   zapisane, ale zaproszenia nie wyszły (konto
+     *                                                   klucza API bez strefy czasowej). Przy odczycie `[]`
      */
     public function __construct(
         public string $id,
@@ -40,13 +46,15 @@ final readonly class CalendarEvent
         public ?bool $completed,
         public ?string $participationStatus,
         public array $raw = [],
+        public array $warnings = [],
     ) {
     }
 
     /**
      * @param array<string, mixed> $row
+     * @param array<string, mixed> $warnings `info.warnings` odpowiedzi zapisu
      */
-    public static function fromArray(array $row): self
+    public static function fromArray(array $row, array $warnings = []): self
     {
         $organizer = Cast::mapOrNull($row['organizer'] ?? null);
 
@@ -68,6 +76,7 @@ final readonly class CalendarEvent
             completed: Cast::bool($row['completed'] ?? null),
             participationStatus: Cast::string($row['participationStatus'] ?? null),
             raw: $row,
+            warnings: $warnings,
         );
     }
 

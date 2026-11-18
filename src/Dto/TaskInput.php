@@ -30,6 +30,12 @@ final readonly class TaskInput implements Arrayable
      *                                                   najwyżej 50). W `create()` przypinane razem z zadaniem,
      *                                                   w `update()` to KOMPLETNA lista docelowa - `[]` zdejmuje
      *                                                   wszystkie. Nieznany tag = 422 i nic się nie zapisuje
+     * @param int|null                  $projectId       projekt zadania (`projects()`, od API 2.24.0). W `create()`
+     *                                                   zakłada zadanie w projekcie - zadanie dostaje kontrahenta
+     *                                                   projektu, więc `contractorId` razem z `projectId` to 422.
+     *                                                   W `update()` przepina zadanie (z podzadaniami) do innego
+     *                                                   projektu; odpięcie: `['projectId' => null]`. Nieistniejący
+     *                                                   albo zarchiwizowany projekt = 422
      */
     public function __construct(
         public ?string $title = null,
@@ -48,6 +54,7 @@ final readonly class TaskInput implements Arrayable
         public ?string $createdAt = null,
         public ?int $creatorUserId = null,
         public ?array $taskTagIds = null,
+        public ?int $projectId = null,
     ) {
     }
 
@@ -67,6 +74,7 @@ final readonly class TaskInput implements Arrayable
             'dueDate' => $this->dueDate,
             'taskStatusId' => $this->taskStatusId,
             'taskTagIds' => $this->taskTagIds,
+            'projectId' => $this->projectId,
             'customField' => $this->customField,
             'createdAt' => $this->createdAt,
             'creatorUserId' => $this->creatorUserId,

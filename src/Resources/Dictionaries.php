@@ -12,8 +12,10 @@ use TillioCrm\Api\Dto\LeadProcessInput;
 use TillioCrm\Api\Dto\Permission;
 use TillioCrm\Api\Dto\PipelineFunnel;
 use TillioCrm\Api\Dto\PipelineFunnelInput;
+use TillioCrm\Api\Dto\ProcessStage;
 use TillioCrm\Api\Dto\ProcessStageInput;
 use TillioCrm\Api\Dto\StatusChangeReason;
+use TillioCrm\Api\Dto\StatusChangeReasonInput;
 use TillioCrm\Api\Dto\TicketProcess;
 use TillioCrm\Api\Dto\TicketProcessInput;
 use TillioCrm\Api\Dto\UserRole;
@@ -711,13 +713,30 @@ final readonly class Dictionaries extends Resource
     // --- Lejki sprzedaży -----------------------------------------------------------
 
     /**
-     * `GET /v2/pipeline/funnels` - lejki z etapami (`probability` per etap).
+     * `GET /v2/pipeline/funnels` - lejki z etapami (`probability` per etap),
+     * od API 2.23.0 także z `requireChangeReason` i `automaticAmountUpdate`.
      *
      * @return list<PipelineFunnel>
      */
     public function pipelineFunnels(): array
     {
         return self::mapList($this->client->get('v2/pipeline/funnels'), PipelineFunnel::fromArray(...));
+    }
+
+    /**
+     * `GET /v2/pipeline/funnels/{id}/stages` - etapy jednego lejka w kolejności
+     * (`order` 1 = pierwszy), ten sam kształt co `PipelineFunnel::$stages`.
+     * Odczyt po zapisie etapów bez pobierania wszystkich lejków. Wymaga API
+     * >= 2.23.0 (starsza instancja: 405); nieznany lejek: 404.
+     *
+     * @return list<ProcessStage>
+     */
+    public function pipelineFunnelStages(int $funnelId): array
+    {
+        return self::mapList(
+            $this->client->get(sprintf('v2/pipeline/funnels/%d/stages', $funnelId)),
+            ProcessStage::fromArray(...),
+        );
     }
 
     /**
@@ -762,6 +781,36 @@ final readonly class Dictionaries extends Resource
         ]);
 
         return self::mapList($this->client->get('v2/pipeline/status-change-reasons', $query), StatusChangeReason::fromArray(...));
+    }
+
+    /**
+     * `POST /v2/pipeline/status-change-reasons` - nowy powód wygranej albo
+     * przegranej szansy (wymagane `name` i `pipelineStatusId`; API >= 2.23.0).
+     * Nazwa unikalna w obrębie lejka i statusu - duplikat to 422
+     * `body.duplicateValue`. Nowy powód trafia na koniec listy. Wymaga
+     * uprawnienia `system.admin`.
+     *
+     * @param StatusChangeReasonInput|array<string, mixed> $input
+     */
+    public function createPipelineStatusChangeReason(StatusChangeReasonInput|array $input): StatusChangeReason
+    {
+        return StatusChangeReason::fromArray(self::single(
+            $this->client->post('v2/pipeline/status-change-reasons', self::payload($input)),
+        ));
+    }
+
+    /**
+     * `PUT /v2/pipeline/status-change-reasons/{id}` - zmiana nazwy, aktywności
+     * i wymogu notatki powodu (API >= 2.23.0). Statusu i lejka nie da się zmienić
+     * (422 `body.fieldNotUpdatable`) - żeby przenieść powód, załóż nowy i wyłącz stary.
+     *
+     * @param StatusChangeReasonInput|array<string, mixed> $input
+     */
+    public function updatePipelineStatusChangeReason(int $id, StatusChangeReasonInput|array $input): StatusChangeReason
+    {
+        return StatusChangeReason::fromArray(self::single(
+            $this->client->put('v2/pipeline/status-change-reasons/' . $id, self::payload($input)),
+        ));
     }
 
     /**
@@ -898,6 +947,44 @@ final readonly class Dictionaries extends Resource
     public function calendarTypes(): array
     {
         return $this->entries('v2/calendar/types');
+    }
+
+    /**
+     * `GET /v2/calendar/event-types` - rodzaje WYDARZEŃ kalendarza (np. „Pomiar”,
+     * „Montaż”) z kolorem i ikoną, w kolejności z panelu (API >= 2.24.0). Id trafia
+     * do `eventTypeId` wydarzenia. Nie mylić z {@see self::calendarTypes()} - to
+     * rodzaje KALENDARZY.
+     *
+     * @return list<DictionaryEntry>
+     */
+    public function calendarEventTypes(): array
+    {
+        return $this->entries('v2/calendar/event-types');
+    }
+
+    /**
+     * `POST /v2/calendar/event-types` - nowy rodzaj wydarzenia (API >= 2.24.0).
+     * Wymagane `name` (do 64 znaków); `color` (`#rrggbb`, brak = `#4b78c5`),
+     * `icon` (zapis jak w panelu, np. `fal fa-ruler`; brak = `fal fa-calendar`).
+     * Kolejność ustawia się w panelu. Wymaga aktywnego modułu kalendarza
+     * i uprawnień administracyjnych.
+     *
+     * @param DictionaryEntryInput|array<string, mixed> $input
+     */
+    public function createCalendarEventType(DictionaryEntryInput|array $input): WriteResult
+    {
+        return $this->createEntry('v2/calendar/event-types', $input);
+    }
+
+    /**
+     * `PUT /v2/calendar/event-types/{id}` - zmiana `name`, `color` i `icon` rodzaju
+     * wydarzenia (API >= 2.24.0).
+     *
+     * @param DictionaryEntryInput|array<string, mixed> $input
+     */
+    public function updateCalendarEventType(int $id, DictionaryEntryInput|array $input): WriteResult
+    {
+        return $this->updateEntry('v2/calendar/event-types', $id, $input);
     }
 
     /**

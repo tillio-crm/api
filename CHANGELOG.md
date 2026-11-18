@@ -5,6 +5,125 @@ z perspektywy konsumenta SDK; wpisy grupowane per wydanie (przy 0.1.0 wszystko
 jest nowe, od kolejnych wydań sekcje Dodane/Zmienione/Naprawione).
 Wersjonowanie: semver (przed 1.0.0 zmiany łamiące = minor).
 
+## [0.11.0] - 2026-11-18
+
+Dostosowanie do kontraktu API 2.24.0 - 2.26.0: 26 nowych tras (276 z 276) - cele,
+pulpity, automatyzacje z zapisem warunków i akcji, rodzaje wydarzeń kalendarza,
+zapis numeracji dokumentów i przełączanie modułów - oraz nowe pola istniejących
+encji. Minor - nowe zasoby, metody i pola; bez zmian łamiących.
+
+### Dodane
+- `goals()` (API >= 2.24.0, moduł Cele): `templates()`, `list()`, `iterate()`,
+  `get()`, `create()` i `update()` z DTO `Goal`, `GoalOwner`, `GoalTarget`,
+  `GoalTemplate`, `GoalInput`, `GoalOwnerInput`, `GoalTargetInput`. Wartości
+  okresów i realizacja jako string z dwoma miejscami po przecinku.
+- `dashboards()` (API >= 2.25.0, moduł Pulpit): `list()`, `iterate()`, `get()`,
+  `create()`, `update()`, `duplicate()`, `addWidgets()`, `setWidgets()`,
+  `updateWidget()`, `widgetTemplates()`, `widgetFields()` z DTO `Dashboard`,
+  `DashboardWidget`, `DashboardWidgetFilter` (odczyt i zapis), `DashboardWidgetTemplate`,
+  `DashboardInput`, `DashboardWidgetInput` oraz `FilterField` (pole z typem).
+- `automations()`: `list()`, `iterate()`, `get()`, `setActive()` i `update()` z samym
+  `isActive` (API >= 2.24.0), `create()`, pełne `update()` z warunkami i akcjami
+  oraz `fields()` (API >= 2.26.0). DTO `Automation`, `AutomationCondition`,
+  `AutomationAction` (odczyt i zapis), `AutomationInput`, `AutomationFieldSet`.
+- `TillioClient::updateModule(string $id, bool $active)` - włączenie albo wyłączenie
+  modułu objętego licencją (API >= 2.24.0; moduł spoza licencji = 409
+  `module.notLicensed`).
+- `dictionaries()->calendarEventTypes()`, `createCalendarEventType()`
+  i `updateCalendarEventType()` - rodzaje wydarzeń kalendarza (`eventTypeId`
+  wydarzenia), `DictionaryEntry::$icon` (API >= 2.24.0).
+- `generatedDocuments()->createNumeration()` i `updateNumeration()` z nowym
+  `DocumentNumerationInput` - własne schematy numeracji, np. kontynuacja numeracji
+  z poprzedniego systemu (API >= 2.24.0).
+- `SystemUser::$leaderOf` i `UserUpdateInput::$leaderOf` z nowym DTO `LeaderOf` -
+  zespół lidera (cała firma albo użytkownicy i działy), w zapisie KOMPLETNY stan
+  docelowy (API >= 2.24.0; starsza instancja: null).
+- `TaskInput::$projectId` - zadanie w projekcie przy zakładaniu, przepięcie
+  i odpięcie (`['projectId' => null]`) w zmianie (API >= 2.24.0).
+- `ProcessStage::$requiredFields` i `ProcessStageInput::$requiredFields` - pola
+  szansy i pola niestandardowe wymagane przed wejściem na etap lejka
+  (API >= 2.24.0; `[]` zdejmuje wymagania).
+- `LeadProcessInput::$templateStatuses` - `false` zakłada proces leadowy wyłącznie
+  ze statusów z `stages` (API >= 2.24.0).
+- Filtry list: `hasActiveOpportunities` w `contractors()->list()` i `email`
+  w `leads()->list()` (API >= 2.24.0; starsza instancja odpowie 400).
+- `whoami()` opisuje `license` (limit aktywnych kont i ważność dostępu,
+  API >= 2.24.0) - odpowiedź jest tablicą, więc pole działało bez zmian w kodzie.
+- Pola kontraktu, których DTO dotąd nie mapowały (były tylko w `raw`; wyszły
+  w testach na żywym API): `acl` w `Contractor`, `DictionaryEntry` (typy notatek),
+  `LeadProcess`, `PipelineFunnel` i `TicketProcess` (obiekt `{userIds, departmentIds,
+  groupIds}`), `acl` jako znacznik prywatności w `Contact`, `Lead` i `PipelineItem`
+  (int), `CustomFieldDefinition::$editableBy` i `Attachment::$storagePath`. Nowe
+  argumenty stoją na końcu konstruktorów.
+
+### Naprawione
+- `DashboardWidgetFilter::toArray()` wysyła `locked: true` dla filtra zablokowanego
+  w panelu. Bez tej flagi lista filtrów odesłana z odczytu w `updateWidget()`
+  dublowała filtr zablokowany (API dopisywało go jako zwykły filtr klienta).
+
+### Zmienione
+- `goals()->create()`, `automations()->create()`, `dashboards()->duplicate()`
+  i `dashboards()->addWidgets()` są nieponawialne na poziomie transportu: nie mają
+  `duplicateCheck`, a powtórka po timeoutcie tworzyłaby drugi cel, drugą
+  automatyzację (każda akcja dwa razy) albo drugą kopię.
+- Dokumentacja: nowe playbooki `docs/.ai/goals/`, `dashboards/`, `automations/`;
+  użytkownicy, zadania, słowniki, kalendarze, generator dokumentów, kontrahenci,
+  leady i endpointy systemowe opisują kontrakt 2.26.0, w tym `order` słowników jako
+  pozycję z panelu i domyślne `probability` etapu rosnące z pozycją (API >= 2.24.0).
+
+## [0.10.0] - 2026-11-12
+
+Dostosowanie do kontraktu API 2.21.2 - 2.23.0: 7 nowych tras (250 z 250),
+odczyt i edycja użytkownika, zapis powodów wygranej i przegranej, pola z hurtowni
+CRM. Minor - nowe metody i pola; jedna zmiana zachowania API, którą trzeba
+obsłużyć w kodzie (hasło startowe, patrz Zmienione).
+
+### Dodane
+- `users()->get(int $id)` i `users()->update(int $id, UserUpdateInput)` - odczyt
+  i zmiana konta: imię, nazwisko, stanowisko, dział, status, e-mail kontaktowy
+  i role (`roleIds` to KOMPLETNA lista docelowa). API >= 2.23.0.
+- `SystemUser::$departmentId` i `$roleIds` w odczycie, filtr `departmentId`
+  w `users()->list()` (API >= 2.23.0; starsza instancja: null i `[]`).
+- `UserInput::$roleIds` (nazwa docelowa ról przy zakładaniu konta) i
+  `UserInput::$returnPassword` (API >= 2.23.0).
+- `dictionaries()->pipelineFunnelStages(int $funnelId)` - etapy jednego lejka
+  w kolejności, bez pobierania wszystkich lejków (API >= 2.23.0).
+- `dictionaries()->createPipelineStatusChangeReason()` i
+  `updatePipelineStatusChangeReason()` z nowym `StatusChangeReasonInput` - zapis
+  powodów wygranej i przegranej szansy (API >= 2.23.0).
+- `tasks()->templates()` i `tasks()->getTemplate(int $id)` - odczyt szablonów
+  zadań, także nieaktywnych (API >= 2.23.0, uprawnienie `task.templateAdmin`).
+- Pola z hurtowni CRM (daty ostatniej i pierwszej interakcji, zadań, notatek
+  i liczniki powiązanych rekordów) w `Contractor`, `Contact`, `Lead`,
+  `PipelineItem` i `Project` (API >= 2.23.0; CRM wylicza je w tle, null = brak
+  danych albo starsza instancja).
+- `PipelineItem::$lastActivityAt` - ostatnia aktywność na szansie (API >= 2.22.0).
+- `DictionaryEntry::$isSystem` - wpis systemowy CRM; systemowego statusu
+  kontrahenta nie przemianujesz ani nie wyłączysz (422 `dictionary.systemReadonly`).
+- `PipelineFunnel::$requireChangeReason` i `$automaticAmountUpdate` w odczycie lejków.
+- `isActive` w `PipelineFunnelInput`, `TicketProcessInput` i `LeadProcessInput` -
+  ta sama nazwa co w odczycie (API >= 2.23.0).
+- `CustomFieldUpdateInput::$name` (nowa etykieta pola) i `CustomFieldOptionInput::$value`
+  (zmiana nazwy istniejącej opcji, wartości w rekordach zostają); `name`
+  w `CustomFieldUpdateResult` (API >= 2.23.0).
+- `CalendarEvent::$warnings` w wyniku `calendars()->createEvent()`: gdy zaproszenia
+  nie wyszły (`calendar.notificationsNotSent`), wydarzenie jest zapisane - nie
+  ponawiaj (API >= 2.22.0, wcześniej ten przypadek kończył się 500).
+
+### Zmienione
+- **Hasło startowe (API >= 2.23.0):** `users()->create()` zwraca
+  `CreatedUser::$temporaryPassword` TYLKO przy `returnPassword: true`; bez tej
+  flagi pole jest null, a CRM nie wysyła maila powitalnego. Kod, który przekazuje
+  hasło nowemu użytkownikowi, musi dodać `returnPassword: true`.
+- `UserInput::$roleId`, `PipelineFunnelInput::$active`, `TicketProcessInput::$active`
+  i `LeadProcessInput::$active` są przestarzałe (działają do API 3.0.0). Na instancji
+  < 2.23.0 używaj ich nadal - starsze API nie zna `roleIds` ani `isActive`.
+  Podanie obu nazw naraz to 422 `body.conflictingFields`.
+- `ProductInput`: od API 2.23.0 `groupId` jest wymagane przy tworzeniu produktu
+  (jak w formularzu CRM); bez grupy 422.
+- Dokumentacja słowników, pól niestandardowych, kalendarzy, użytkowników, zadań
+  i produktów opisuje kontrakt 2.23.0.
+
 ## [0.9.0] - 2026-11-09
 
 Dostosowanie do kontraktu API 2.21.0: tagi zadań. Minor - nowe pola DTO.

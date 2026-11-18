@@ -16,6 +16,9 @@ final readonly class TicketProcessInput implements Arrayable
      *                                                                 (format obiektowy od API 1.28.0);
      *                                                                 puste = bez ograniczeń
      * @param list<ProcessStageInput|array<string, mixed>>|null $stages etapy zakładane razem z procesem
+     * @param bool|null $active   PRZESTARZAŁE od API 2.23.0 (działa do 3.0.0) - użyj `isActive`
+     * @param bool|null $isActive aktywność (API >= 2.23.0; ta sama nazwa co w odczycie). Na starszej
+     *                            instancji podaj `active`. Oba naraz to 422 `body.conflictingFields`
      */
     public function __construct(
         public ?string $name = null,
@@ -27,6 +30,7 @@ final readonly class TicketProcessInput implements Arrayable
         public ?bool $pinProtected = null,
         public ?array $acl = null,
         public ?array $stages = null,
+        public ?bool $isActive = null,
     ) {
     }
 
@@ -47,6 +51,7 @@ final readonly class TicketProcessInput implements Arrayable
             'autoTicket' => $this->autoTicket,
             'order' => $this->order,
             'active' => $this->active,
+            'isActive' => $this->isActive,
             'pinProtected' => $this->pinProtected,
             'acl' => $this->acl,
             'stages' => $stages,

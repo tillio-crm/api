@@ -244,6 +244,24 @@ final class TillioClient
         return $this->resource(Resources\Integrations::class);
     }
 
+    /** Cele sprzedażowe i aktywnościowe (moduł Cele; wymaga API >= 2.24.0). */
+    public function goals(): Resources\Goals
+    {
+        return $this->resource(Resources\Goals::class);
+    }
+
+    /** Pulpity z widgetami i celami (moduł Pulpit; wymaga API >= 2.25.0). */
+    public function dashboards(): Resources\Dashboards
+    {
+        return $this->resource(Resources\Dashboards::class);
+    }
+
+    /** Automatyzacje CRM (odczyt i włączanie od API 2.24.0, zapis od 2.26.0). */
+    public function automations(): Resources\Automations
+    {
+        return $this->resource(Resources\Automations::class);
+    }
+
     /**
      * `GET /v2/modules` - moduły instancji CRM z flagą `active` i datą dostępu.
      * Po tym sprawdzisz, czy tenant ma włączony moduł (np. zgłoszenia), zanim
@@ -265,6 +283,29 @@ final class TillioClient
     }
 
     /**
+     * `PUT /v2/modules/{id}` - włącza albo wyłącza moduł objęty licencją instancji,
+     * jak przełącznik w Ustawieniach > Moduły w panelu (API >= 2.24.0, uprawnienia
+     * administratora systemu). Moduł już w żądanym stanie to zwykłe 200.
+     *
+     *  - moduł spoza licencji (np. Cele przed zakupem): 409 `module.notLicensed` -
+     *    dostęp przydziela wsparcie Tillio, potem wystarczy powtórzyć wywołanie,
+     *  - nieznany identyfikator: 404 `module.notFound`,
+     *  - moduł API (`public-api`) i Data Studio przełącza się tylko w panelu:
+     *    422 `module.panelOnly`.
+     *
+     * @param string $id identyfikator z {@see self::modules()}, np. `goals`
+     *
+     * @return Dto\Module moduł po zmianie
+     */
+    public function updateModule(string $id, bool $active): Dto\Module
+    {
+        /** @var array<string, mixed> $data */
+        $data = $this->put('v2/modules/' . rawurlencode($id), ['active' => $active])->data();
+
+        return Dto\Module::fromArray($data);
+    }
+
+    /**
      * `GET /v2/health` - jedyna trasa PUBLICZNA (bez klucza) i jedyna działająca
      * w trakcie przerwy serwisowej. Odpowiedź jest PŁASKA, bez koperty `data`:
      * `{status, version, php, checks}`. Degradacja to HTTP 503 - czyli wyjątek,
@@ -280,7 +321,12 @@ final class TillioClient
 
     /**
      * `GET /v2/whoami` - najtańszy test konfiguracji (czy nagłówki i klucz są OK).
-     * Odpowiedź PŁASKA: `{authenticated, tenantDomain, tenantId, keyName, userId}`.
+     * Odpowiedź PŁASKA: `{authenticated, tenantDomain, tenantId, keyName, userId, license}`.
+     *
+     * `license` (API >= 2.24.0): `{activeUsersCount, maxUsers, usersLimitReached,
+     * accessUntil}` - przed zakładaniem kont widać, czy jest miejsce (zamiast czekać
+     * na 409 `user.limitReached`); `maxUsers` i `accessUntil` null = bez limitu
+     * i bez terminu.
      *
      * @return array<string, mixed>
      */

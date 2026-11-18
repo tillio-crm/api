@@ -12,6 +12,10 @@ final readonly class Project
     /**
      * @param array<string, mixed> $customField wartości pól niestandardowych
      * @param array<string, mixed> $raw         pełny rekord z API
+     *
+     * `$lastDoneTaskAt` i `$nextTaskAt` - termin ostatniego wykonanego i najbliższego zadania
+     * projektu, z hurtowni CRM (API >= 2.23.0; wyliczane w tle, null = brak danych albo
+     * starsza instancja).
      */
     public function __construct(
         public int $id,
@@ -32,6 +36,8 @@ final readonly class Project
         public ?int $tasksOverdueCount,
         public array $customField,
         public array $raw = [],
+        public ?string $lastDoneTaskAt = null,
+        public ?string $nextTaskAt = null,
     ) {
     }
 
@@ -59,6 +65,8 @@ final readonly class Project
             tasksOverdueCount: Cast::int($row['tasksOverdueCount'] ?? null),
             customField: Cast::map($row['customField'] ?? null),
             raw: $row,
+            lastDoneTaskAt: Cast::string($row['lastDoneTaskAt'] ?? null),
+            nextTaskAt: Cast::string($row['nextTaskAt'] ?? null),
         );
     }
 

@@ -24,6 +24,13 @@ final readonly class SystemUser
      * @param string|null          $contactEmail służbowy adres e-mail do kontaktu (od API 2.16.0)
      * @param string|null          $gender       `male`, `female` albo `unspecified` (od API 2.16.0)
      * @param array<string, mixed> $raw          pełny rekord z API
+     * @param int|null             $departmentId dział (`dictionaries()->userDepartments()`; od API
+     *                                           2.23.0 - starsza instancja pola nie zwraca, wychodzi null)
+     * @param list<int>            $roleIds      role konta, rosnąco (`dictionaries()->userRoles()`;
+     *                                           od API 2.23.0 - na starszej instancji `[]`)
+     * @param LeaderOf|null        $leaderOf     zespół lidera - czyje dane konto widzi jako lider (od API
+     *                                           2.24.0; starsza instancja pola nie zwraca - wychodzi null).
+     *                                           Konto, które nie jest liderem: `all: false` i puste listy
      */
     public function __construct(
         public int $id,
@@ -36,6 +43,9 @@ final readonly class SystemUser
         public ?string $contactEmail,
         public ?string $gender,
         public array $raw = [],
+        public ?int $departmentId = null,
+        public array $roleIds = [],
+        public ?LeaderOf $leaderOf = null,
     ) {
     }
 
@@ -55,6 +65,9 @@ final readonly class SystemUser
             contactEmail: Cast::string($row['contactEmail'] ?? null),
             gender: Cast::string($row['gender'] ?? null),
             raw: $row,
+            departmentId: Cast::int($row['departmentId'] ?? null),
+            roleIds: Cast::intList($row['roleIds'] ?? null),
+            leaderOf: is_array($row['leaderOf'] ?? null) ? LeaderOf::fromArray(Cast::map($row['leaderOf'])) : null,
         );
     }
 

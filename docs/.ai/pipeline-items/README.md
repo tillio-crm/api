@@ -46,6 +46,8 @@ Odczyt (`PipelineItem`, `src/Dto/PipelineItem.php`) niesie pola, których
 | `url` | ?string | link "otwórz w CRM" do karty szansy (API >= 2.17.0) - do powiadomień dla ludzi; nie sklejaj adresu sam |
 | `contractor` | ?Contractor | kontrahent szansy (nazwa, NIP, telefon, e-mail, domena, `customField`), WYŁĄCZNIE przy `include=contractor` (API >= 2.17.0); bez tego parametru zawsze `null` |
 | `updatedAt` | ?string | znacznik ostatniej zmiany |
+| `lastActivityAt` | ?string | ostatnia aktywność na szansie (API >= 2.22.0) |
+| `lastDoneTaskAt`, `nextTaskAt`, `tasksCount`, `tasksDoneCount`, `tasksUndoneCount`, `servicesCount`, `servicesTotal`, `productsCount`, `productsTotal`, `lastNoteAt`, `notesCount`, `phoneNotesCount`, `emailNotesCount`, `meetingNotesCount` | ?string / ?int | zadania, usługi i produkty (liczba i suma - kwoty jako string dziesiętny) oraz notatki szansy (API >= 2.23.0). CRM wylicza je w tle (hurtownia danych), więc mogą chwilę odstawać od bieżącego stanu; `null` = brak danych albo instancja < 2.23.0 |
 
 ## Model danych w skrócie
 

@@ -15,8 +15,8 @@ haslo i limit licencji (patrz Pulapki).
 ## Pola
 
 Zapis konta: `UserInput` (`src/Dto/UserInput.php`). Wymagane przy tworzeniu:
-`firstName`, `email`, `userStatusId`, `roleId`. Reszta opcjonalna (`null` =
-nie wysylaj pola).
+`firstName`, `email`, `userStatusId`, `roleIds` (na API < 2.23.0: `roleId`).
+Reszta opcjonalna (`null` = nie wysylaj pola).
 
 | pole | typ | po co (skad wziac id/referencje) |
 |---|---|---|
@@ -29,7 +29,16 @@ nie wysylaj pola).
 | `gender` | `?string` | `male`, `female` albo `unspecified` (brak = `unspecified`); uzywane m.in. w odmianie komunikatow systemu |
 | `userStatusId` | `?int` | status konta; WYMAGANE; id z `dictionaries()->userStatuses()`; status NIEAKTYWNY nie liczy sie do limitu licencji |
 | `departmentId` | `?int` | dzial; id z `dictionaries()->userDepartments()` (dopasuj nazwe albo zaloz dzial) |
-| `roleId` | `?int` | rola i uprawnienia; WYMAGANE; id z `dictionaries()->userRoles()` |
+| `roleIds` | `?list<int>` | role i uprawnienia; WYMAGANE (API >= 2.23.0); id z `dictionaries()->userRoles()` |
+| `roleId` | `?int` | PRZESTARZALE od API 2.23.0 (dziala do 3.0.0) - jedna rola; uzywaj tylko na instancji < 2.23.0, ktora nie zna `roleIds`. Oba naraz = 422 |
+| `returnPassword` | `?bool` | `true` = haslo startowe wraca w `CreatedUser::$temporaryPassword` (API >= 2.23.0). Bez tego API 2.23.0 hasla NIE zwraca, a CRM nie wysyla maila powitalnego |
+
+Zmiana konta: `UserUpdateInput` (`src/Dto/UserUpdateInput.php`, API >= 2.23.0) -
+`firstName`, `lastName`, `jobTitle`, `departmentId`, `userStatusId`,
+`contactEmail`, `roleIds` (KOMPLETNA lista docelowa), `leaderOf` (KOMPLETNY
+zespol lidera, API >= 2.24.0). Wysylane sa tylko podane pola; `''` czysci
+nazwisko, stanowisko i e-mail kontaktowy. Loginu, telefonu i plci ta trasa nie
+zmienia.
 
 Odczyt listy i wyszukiwanie: `SystemUser` (`src/Dto/SystemUser.php`). Pola
 istotne przy rozwiazywaniu osoby na id:
@@ -45,6 +54,9 @@ istotne przy rozwiazywaniu osoby na id:
 | `contactPhone` | `?string` | sluzbowy telefon do kontaktu w formacie miedzynarodowym (API >= 2.16.0) |
 | `contactEmail` | `?string` | sluzbowy e-mail do kontaktu - NIE musi byc tym samym adresem co login (API >= 2.16.0) |
 | `gender` | `?string` | `male`/`female`/`unspecified` (API >= 2.16.0) |
+| `departmentId` | `?int` | dzial (API >= 2.23.0; filtr `departmentId` listy) |
+| `roleIds` | `list<int>` | role konta, rosnaco (API >= 2.23.0; na starszej instancji `[]`) |
+| `leaderOf` | `?LeaderOf` | zespol lidera: `all` (cala firma) albo `userIds` i `departmentIds` - czyje dane konto widzi jako lider (API >= 2.24.0; starsza instancja: null) |
 | `raw` | `array` | pelny surowy rekord z API, gdy potrzebne pole spoza mapowania DTO |
 
 Prywatny telefon i e-mail pracownika, hasla, tokeny i ustawienia 2FA NIGDY nie
@@ -67,23 +79,25 @@ Wynik tworzenia: `CreatedUser` (`src/Dto/CreatedUser.php`).
 | pole | typ | po co |
 |---|---|---|
 | `user` | `SystemUser` | zalozone konto (`->user->id` to nowy `userId`) |
-| `temporaryPassword` | `?string` | JEDNORAZOWE haslo startowe; wystepuje TYLKO w tej odpowiedzi, nie da sie go odczytac pozniej; przekaz od razu, nie loguj |
+| `temporaryPassword` | `?string` | JEDNORAZOWE haslo startowe; wystepuje TYLKO w tej odpowiedzi i od API 2.23.0 TYLKO przy `returnPassword: true` (inaczej null); nie da sie go odczytac pozniej; przekaz od razu, nie loguj |
 | `warnings` | `array` | ciche korekty i ostrzezenia (np. o kalendarzu) - pokaz uzytkownikowi, jesli niepuste |
 
 ## Model danych w skrocie
 
-Metody zasobu: `list()`, `iterate()`, `create()` oraz - od API 2.16.0 -
+Metody zasobu: `list()`, `iterate()`, `create()`, od API 2.16.0
 `activity()` (strona listy aktywnosci), `iterateActivity()` (pelny przebieg,
-wymuszony `sort=userId`) i `getActivity(int $id)` (jedno konto).
+wymuszony `sort=userId`) i `getActivity(int $id)` (jedno konto), a od API 2.23.0
+`get(int $id)` (jedno konto) i `update(int $id, UserUpdateInput)` (zmiana konta,
+zwraca `WriteResult`; typowany widok `SystemUser::fromArray($result->data)`).
 
 Konto tworzy sie przez `UserInput`, a `users()->create()` zwraca `CreatedUser`
 (NIE `WriteResult` jak wiekszosc zapisow - patrz "Co zwracaja zapisy" w
 ai_integration.md). Cztery pola sa obowiazkowe: `firstName`, `email`,
-`userStatusId`, `roleId`. Trzy z nich to referencje, ktore trzeba najpierw
+`userStatusId`, `roleIds`. Trzy z nich to referencje, ktore trzeba najpierw
 rozwiazac ze slownikow:
 
 - `userStatusId` -> `dictionaries()->userStatuses()`,
-- `roleId` -> `dictionaries()->userRoles()`,
+- `roleIds` -> `dictionaries()->userRoles()`,
 - `departmentId` (opcjonalne) -> `dictionaries()->userDepartments()`.
 
 Konsekwencja dla Ciebie: uzytkownik poda "zaloz konto Adamowi Nowakowi, rola
@@ -97,13 +111,14 @@ nie zgaduj id.
 |---|---|---|
 | "znajdz konto Jana Kowalskiego" | `SystemUser` (`->id`) | `users()->list(['lastName' => 'Kowalski'])`, dopasuj imie; albo `email` gdy podany |
 | "zaloz konto Adamowi Nowakowi, adam@przyklad.example" | `firstName`, `lastName`, `email` | wprost z polecenia |
-| "rola handlowiec" | `roleId` | `findByName($client->dictionaries()->userRoles(), 'Handlowiec')` |
+| "rola handlowiec" | `roleIds` | `findByName($client->dictionaries()->userRoles(), 'Handlowiec')` |
 | "status aktywny" / "konto czynne" | `userStatusId` | `findByName($client->dictionaries()->userStatuses(), 'Aktywny')` |
 | "dzial sprzedaz" | `departmentId` | `findByName($client->dictionaries()->userDepartments(), 'Sprzedaz')` |
 | "tylko czynni pracownicy" | filtr `userStatusId` na liscie | najpierw id statusu "Aktywny", potem `users()->list(['userStatusId' => ...])` |
 | "kto pracuje na stanowisku handlowiec" | filtr `jobTitle` (zawiera) | `users()->list(['jobTitle' => 'Handlowiec'])` (API >= 2.16.0) |
 | "kto sie nie logowal od miesiaca" | `activity()` + sortowanie | `users()->activity(['sort' => 'lastActivityAt', 'sortDir' => 'asc'])` |
 | "kiedy ostatnio logowal sie Jan" | `getActivity($userId)` | najpierw `userId` z listy, potem aktywnosc jednego konta |
+| "przenies Jana do dzialu serwis" / "zmien mu role" | `UserUpdateInput` | `users()->update($userId, new UserUpdateInput(departmentId: ..., roleIds: [...]))` (API >= 2.23.0) |
 | "zaloz konto, ale jeszcze nieaktywne" | `userStatusId` statusu nieaktywnego | konto nieaktywne nie zajmuje licencji - patrz Pulapki |
 
 ## Scenariusz flagowy: zalozenie konta z rola i dzialem
@@ -157,7 +172,8 @@ try {
         email: $email,
         userStatusId: $statusId,
         departmentId: $departmentId,
-        roleId: $roleId,
+        roleIds: [$roleId],
+        returnPassword: true,   // bez tego API >= 2.23.0 hasla nie zwraca
     ));
 } catch (UserLimitReachedException $e) {
     // 409: brak wolnej licencji. Konto NIE powstalo. Nie ponawiaj - poinformuj
@@ -249,8 +265,49 @@ $created = $client->users()->create(new UserInput(
     firstName: 'Adam',
     email: 'adam.nowak@przyklad.example',
     userStatusId: $inactiveId,
-    roleId: 7,
+    roleIds: [7],
 ));
+```
+
+### Zmiana konta: dzial, rola, aktywacja (API >= 2.23.0)
+
+```php
+use TillioCrm\Api\Dto\SystemUser;
+use TillioCrm\Api\Dto\UserUpdateInput;
+
+$serwisId = findByName($client->dictionaries()->userDepartments(), 'Serwis');
+$result = $client->users()->update($userId, new UserUpdateInput(
+    departmentId: $serwisId,
+    roleIds: [2, 5],   // KOMPLETNA lista: role spoza listy zostana odebrane
+));
+$user = SystemUser::fromArray($result->data);
+```
+
+Aktywacja konta (`userStatusId` aktywny) przy wyczerpanym limicie licencji
+konczy sie `UserLimitReachedException` (409), tak samo jak zalozenie. Czy jest
+miejsce, sprawdzisz wczesniej: `$client->whoami()['license']`
+(`activeUsersCount`, `maxUsers`, `usersLimitReached`; API >= 2.24.0).
+
+### Zespol lidera (API >= 2.24.0)
+
+`leaderOf` to KOMPLETNY zespol docelowy - czyje dane (kontrahenci, szanse,
+zadania, kalendarz) konto widzi jako lider, jak "Zespol" w panelu. Ograniczenia
+zespolu w poszczegolnych modulach ustawia sie w panelu.
+
+```php
+use TillioCrm\Api\Dto\LeaderOf;
+use TillioCrm\Api\Dto\UserUpdateInput;
+
+// Kierownik sprzedazy: caly dzial Sprzedaz plus jedna osoba spoza dzialu.
+$client->users()->update($managerId, new UserUpdateInput(
+    leaderOf: new LeaderOf(userIds: [$annaId], departmentIds: [$sprzedazId]),
+));
+
+// Lider calej firmy:
+$client->users()->update($ceoId, new UserUpdateInput(leaderOf: new LeaderOf(all: true)));
+
+// Zdjecie roli lidera:
+$client->users()->update($userId, new UserUpdateInput(leaderOf: new LeaderOf()));
 ```
 
 ### Podejrzenie slownikow rol, statusow i dzialow
@@ -270,6 +327,9 @@ foreach ($client->dictionaries()->userStatuses() as $status) {
 - **`create()` zwraca `CreatedUser`, nie `WriteResult`.** To wyjatek od reguly
   zapisow (patrz ai_integration.md). Haslo jest w `->temporaryPassword`, a nowy
   `userId` w `->user->id`.
+- **Bez `returnPassword: true` nie ma hasla (API >= 2.23.0).** `temporaryPassword`
+  jest wtedy null, a CRM nie wysyla maila powitalnego - uzytkownik ustawia haslo
+  przez "przypomnij haslo" na ekranie logowania. Starsze API zwraca haslo zawsze.
 - **Haslo startowe jest JEDNORAZOWE.** Wystepuje wylacznie w odpowiedzi
   `create()`. Nie da sie go odczytac zadna pozniejsza trasa. Jesli je zgubisz,
   jedyne wyjscie to reset przez administratora. Przekaz je uzytkownikowi od razu
@@ -285,7 +345,7 @@ foreach ($client->dictionaries()->userStatuses() as $status) {
   Nie ponawiaj po 409; poinformuj uzytkownika.
 - **`email` jest unikalny.** Proba zalozenia konta na zajety adres to blad
   walidacji - najpierw sprawdz listem, czy konto juz nie istnieje.
-- **Nie zgaduj `roleId`, `userStatusId`, `departmentId`.** Wszystkie trzy to id
+- **Nie zgaduj `roleIds`, `userStatusId`, `departmentId`.** Wszystkie trzy to id
   ze slownikow `dictionaries()`. `findByName()` zwraca null przy braku
   dopasowania - wtedy dopytaj albo zaloz brakujacy wpis, nie wstawiaj liczby
   z glowy.

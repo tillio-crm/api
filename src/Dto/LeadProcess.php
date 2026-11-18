@@ -8,16 +8,17 @@ namespace TillioCrm\Api\Dto;
  * Proces leadowy (odczyt) - z zagnieżdżonymi statusami (`type`:
  * `default|qualified|disqualified`). To odpowiedź `GET /v2/lead/statuses`.
  *
- * API zwraca pole `isActive`, a przy zapisie przyjmuje `active`
- * ({@see LeadProcessInput}) - to kontrakt, nie literówka. Podobna asymetria:
- * odczyt niesie statusy w polu `statuses`, a zapis w {@see LeadProcessInput}
- * przyjmuje je jako `stages`.
+ * Od API 2.23.0 zapis przyjmuje tę samą nazwę `isActive` ({@see LeadProcessInput::$isActive});
+ * wcześniej tylko `active`, które działa do API 3.0.0 jako przestarzałe. Asymetria,
+ * która zostaje: odczyt niesie statusy w polu `statuses`, a zapis w
+ * {@see LeadProcessInput} przyjmuje je jako `stages`.
  */
 final readonly class LeadProcess
 {
     /**
      * @param list<ProcessStage>   $statuses statusy procesu
      * @param array<string, mixed> $raw      pełny rekord z API
+     * @param array<string, mixed>|null $acl ograniczenie widoczności procesu `{userIds, departmentIds, groupIds}`; null = bez ograniczeń
      */
     public function __construct(
         public int $id,
@@ -25,6 +26,7 @@ final readonly class LeadProcess
         public ?bool $isActive,
         public array $statuses,
         public array $raw = [],
+        public ?array $acl = null,
     ) {
     }
 
@@ -39,6 +41,7 @@ final readonly class LeadProcess
             isActive: Cast::bool($row['isActive'] ?? null),
             statuses: array_map(ProcessStage::fromArray(...), Cast::rows($row['statuses'] ?? null)),
             raw: $row,
+            acl: Cast::mapOrNull($row['acl'] ?? null),
         );
     }
 

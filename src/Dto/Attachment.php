@@ -18,6 +18,7 @@ final readonly class Attachment
 {
     /**
      * @param array<string, mixed> $raw pełny rekord z API
+     * @param string|null $storagePath ścieżka pliku w prywatnej przestrzeni plików instancji - stały identyfikator pod integracje
      */
     public function __construct(
         public int $id,
@@ -29,6 +30,7 @@ final readonly class Attachment
         public ?string $createdAt,
         public ?string $downloadUrl,
         public array $raw = [],
+        public ?string $storagePath = null,
     ) {
     }
 
@@ -47,6 +49,7 @@ final readonly class Attachment
             createdAt: Cast::string($row['createdAt'] ?? null),
             downloadUrl: Cast::string($row['downloadUrl'] ?? null),
             raw: $row,
+            storagePath: Cast::string($row['storagePath'] ?? null),
         );
     }
 

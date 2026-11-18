@@ -327,6 +327,9 @@ z gotowym kodem, warianty i pułapki):
 | Lookup po numerze i adresie | [lookup/README.md](lookup/README.md) | "kto dzwoni z tego numeru", "znajdź kontakt po telefonie", "kto pisze z tego adresu" |
 | Integracje | [integrations/README.md](integrations/README.md) | "sprawdź dostępne integracje", "dane integracji instancji" |
 | Baza wiedzy | [wiki/README.md](wiki/README.md) | "dodaj wpis do wiki" |
+| Cele | [goals/README.md](goals/README.md) | "ustaw handlowcom cel na kwartał", "jak idzie realizacja celu" |
+| Pulpity | [dashboards/README.md](dashboards/README.md) | "zrób pulpit dla nowego handlowca", "pokaż na wykresie tylko ten kwartał" |
+| Automatyzacje | [automations/README.md](automations/README.md) | "czy import coś odpali", "wyłącz automatyzacje na czas importu", "dodaj zadanie po przejściu szansy na etap" |
 
 Pełne przykłady na każdy zasób (składniowo sprawdzone): katalog
 [docs/examples/](../examples/). Kontrakt i lista tras: `$client->openapi()`

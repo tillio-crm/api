@@ -25,12 +25,12 @@ Zapis prostego slownika: `DictionaryEntryInput` (`src/Dto/DictionaryEntryInput.p
 |---|---|---|
 | `name` | `?string` | nazwa wpisu; wymagana przy wiekszosci slownikow (statusy, zrodla, typy, priorytety, dzialy, tagi) |
 | `color` | `?string` | kolor etykiety (statusy, zrodla, typy, tagi); zwykle hex |
-| `order` | `?int` | kolejnosc na liscie |
+| `order` | `?int` | pozycja na liscie w kolejnosci z panelu (1 = pierwsza; od API 2.24.0 - wczesniej wartosc trafiala wprost do priorytetu CRM i order 1 ladowal na koncu); pominiete = bez zmian |
 | `active` | `?bool` | czy wpis czynny (statusy, zrodla, typy, terminy platnosci) |
 | `days` | `?int` | liczba dni; WYMAGANE dla `service/payment-terms` (0-365), nieuzywane gdzie indziej |
 | `isDefault` | `?bool` | czy wpis domyslny (np. domyslny termin platnosci) |
 | `isFinal` | `?bool` | status koncowy - `task/statuses`, `ticket/statuses` |
-| `icon` | `?string` | ikona z zestawu CRM - `note/types`, `contractor/priorities` |
+| `icon` | `?string` | ikona z zestawu CRM (np. `fal fa-ruler`) - `note/types`, `contractor/priorities`, `calendar/event-types` |
 | `description` | `?string` | opis widoczny w panelu - `contractor/payment-types` |
 | `isUnique` | `?bool` | jeden adres tego typu na kontrahenta - `address/types` |
 | `passTasks` | `?bool` | zadania projektu przechodza dalej przy zmianie statusu - `project/statuses` |
@@ -44,8 +44,10 @@ Pola spoza danego slownika przychodza jako null/false i zostaja w `$raw`.
 | `id` | `int` | to jest szukane id do pola `*Id` w innych playbookach |
 | `name` | `?string` | nazwa do dopasowania przez `findByName()` |
 | `active` | `?bool` | czy wpis czynny |
+| `isSystem` | `?bool` | wpis systemowy CRM (API >= 2.23.0; wczesniej null). Systemowego statusu kontrahenta nie przemianujesz ani nie wylaczysz - PUT ze zmiana `name`/`active` to 422 `dictionary.systemReadonly` |
 | `isFinal` | `?bool` | czy status koncowy (np. zamykajacy zgloszenie/zamowienie) |
 | `color` | `?string` | kolor etykiety |
+| `icon` | `?string` | ikona - rodzaje wydarzen kalendarza (API >= 2.24.0) |
 | `days` | `?int` | liczba dni (terminy platnosci) |
 | `isDefault` | `?bool` | czy wpis domyslny |
 | `isUnique` | `?bool` | czy wartosc musi byc unikalna |
@@ -60,15 +62,20 @@ Wspolny dla etapow zgloszen, lejkow i statusow leadowych - `null` = nie wysylaj.
 | `name` | `?string` | nazwa etapu; WYMAGANA |
 | `color` | `?string` | kolor etapu |
 | `order` | `?int` | kolejnosc etapu |
-| `probability` | `?int` | prawdopodobienstwo (%) - TYLKO etapy lejkow sprzedazy |
+| `probability` | `?int` | prawdopodobienstwo (%) - TYLKO etapy lejkow sprzedazy. Pominiete przy zakladaniu (od API 2.24.0) = wartosc rosnaca z pozycja: round(100 * pozycja / liczba etapow), np. 4 etapy: 25, 50, 75, 100 (wczesniej kazdy etap dostawal 100) |
 | `type` | `?string` | `default`/`qualified`/`disqualified` - TYLKO statusy procesow leadowych |
+| `requiredFields` | `?list<string>` | TYLKO etapy lejkow (API >= 2.24.0): KOMPLETNA lista pol, ktore musza byc wypelnione, zanim szansa wejdzie na etap - pola szansy (`amount`, `closeDate`, `currency`...) i klucze pol niestandardowych szansy. `[]` zdejmuje wymagania, null = bez zmian; pole spoza dozwolonych = 422 z lista |
 
 Odczyt etapu: `ProcessStage` (`src/Dto/ProcessStage.php`) - te same pola co
-input plus `id`; `probability` tylko w lejkach, `type` tylko w leadach.
+input plus `id`; `probability` i `requiredFields` tylko w lejkach (`requiredFields`
+od API 2.24.0, wczesniej `[]`), `type` tylko w leadach.
 
 Powody zmiany statusu (API >= 2.15.0) maja wlasne DTO odczytu:
-`StatusChangeReason` (`src/Dto/StatusChangeReason.php`). Zaklada sie je w panelu
-CRM - API przyjmuje wylacznie ich `id`.
+`StatusChangeReason` (`src/Dto/StatusChangeReason.php`). Powody LEADOW zaklada sie
+w panelu CRM; powody wygranej i przegranej SZANSY od API 2.23.0 zalozysz i zmienisz
+przez `createPipelineStatusChangeReason()`/`updatePipelineStatusChangeReason()`
+(`StatusChangeReasonInput`: `name`, `pipelineStatusId`, `pipelineFunnelId`, `active`,
+`noteRequired`; status i lejek tylko przy zalozeniu).
 
 | pole | typ | po co |
 |---|---|---|
@@ -86,6 +93,12 @@ znaki, `permissions` jako klucze z `userPermissions()`), procesy zgloszen -
 `TicketProcessInput`, lejki - `PipelineFunnelInput`, procesy leadowe -
 `LeadProcessInput` (wszystkie wymagaja `name`). Etapy tych struktur zapisuje
 sie `ProcessStageInput` (tabela wyzej).
+
+`LeadProcessInput::$templateStatuses` (API >= 2.24.0, tylko przy zakladaniu):
+`false` = proces WYLACZNIE ze statusow z `stages` (wymagane niepuste), bez statusow
+z szablonu CRM. Zadbaj o statusy koncowe (`qualified` i `disqualified`), bo bez
+nich leada nie da sie zakwalifikowac ani odrzucic. Domyslnie statusy ze `stages`
+dochodza do szablonowych.
 
 ## Model danych w skrocie
 
@@ -169,8 +182,9 @@ Pogrupowane wg domeny. Kolumna "zapis" mowi, czy slownik ma `createXxx`/
 
 | metoda | zapis | po co |
 |---|---|---|
-| `pipelineFunnels()` | + zlozony (`PipelineFunnelInput`) | lejki z etapami (`probability` per etap); etapy przez `createPipelineStage()`/`updatePipelineStage()` |
-| `pipelineStatusChangeReasons(?int $pipelineStatusId, ?int $pipelineFunnelId)` | ro (`StatusChangeReason`) | powody zmiany statusu szansy do `pipelineItems()->changeStatus()`; filtr lejka oddaje jego powody RAZEM ze wspolnymi; API >= 2.15.0 |
+| `pipelineFunnels()` | + zlozony (`PipelineFunnelInput`) | lejki z etapami (`probability` per etap), od API 2.23.0 z `requireChangeReason` i `automaticAmountUpdate`; etapy przez `createPipelineStage()`/`updatePipelineStage()` |
+| `pipelineFunnelStages(int $funnelId)` | ro (`ProcessStage`) | etapy jednego lejka w kolejnosci (`order` 1 = pierwszy) - odczyt po zapisie etapow; API >= 2.23.0 |
+| `pipelineStatusChangeReasons(?int $pipelineStatusId, ?int $pipelineFunnelId)` | + (`StatusChangeReasonInput`, API >= 2.23.0) | powody zmiany statusu szansy do `pipelineItems()->changeStatus()`; filtr lejka oddaje jego powody RAZEM ze wspolnymi; odczyt API >= 2.15.0, zapis `createPipelineStatusChangeReason()`/`updatePipelineStatusChangeReason()` API >= 2.23.0 |
 
 ### Leady
 
@@ -185,7 +199,8 @@ Pogrupowane wg domeny. Kolumna "zapis" mowi, czy slownik ma `createXxx`/
 
 | metoda | zapis | po co |
 |---|---|---|
-| `calendarTypes()` | ro | rodzaje kalendarzy (Tillio/Microsoft/Google); wymaga API >= 2.2.0 |
+| `calendarTypes()` | ro | rodzaje KALENDARZY (Tillio/Microsoft/Google); wymaga API >= 2.2.0 |
+| `calendarEventTypes()` | + (`name`, `color`, `icon`) | rodzaje WYDARZEN ("Pomiar", "Montaz") z kolorem i ikona - wartosc `eventTypeId` wydarzenia; zapis `createCalendarEventType()`/`updateCalendarEventType()`; API >= 2.24.0. Kolejnosc ustawia sie w panelu |
 | `currencies()` | ro | kody walut instancji (`list<string>`, nie `DictionaryEntry`) |
 
 ## Mapowanie intencji uzytkownika na dane API
@@ -266,11 +281,12 @@ if ($funnelId === null) {
     throw new RuntimeException('Nie znaleziono lejka "Sprzedaz B2B" - dopytaj albo zaloz lejek.');
 }
 
-// probability jest sensowne TYLKO w etapach lejkow.
+// probability i requiredFields sa sensowne TYLKO w etapach lejkow.
 $client->dictionaries()->createPipelineStage($funnelId, new ProcessStageInput(
     name: 'Negocjacje',
     probability: 60,
     order: 3,
+    requiredFields: ['amount', 'closeDate'],   // API >= 2.24.0
 ));
 ```
 
@@ -330,6 +346,10 @@ foreach ($client->dictionaries()->currencies() as $code) {
   sensu - CRM je zignoruje albo odrzuci.
 - **`leadProcesses()` zwraca PROCESY, nie statusy**, mimo trasy
   `GET /v2/lead/statuses`. Nazwa metody idzie za typem wyniku (`LeadProcess`).
+- **Aktywnosc procesu i lejka: `isActive` (API >= 2.23.0).** `TicketProcessInput`,
+  `PipelineFunnelInput` i `LeadProcessInput` przyjmuja `isActive` - te sama nazwe
+  co odczyt. Stare `active` dziala do API 3.0.0 i tylko ono dziala na instancji
+  < 2.23.0. Oba naraz to 422 `body.conflictingFields`.
 - **Struktury zlozone maja wlasne input-DTO.** Sam proces/lejek/role zapisujesz
   odpowiednio `TicketProcessInput`/`PipelineFunnelInput`/`LeadProcessInput`/
   `UserRoleInput`, a NIE `DictionaryEntryInput`. Etapy zawsze `ProcessStageInput`.
@@ -345,8 +365,9 @@ foreach ($client->dictionaries()->currencies() as $code) {
   zapisu poprawnego etapu, 422 `process.partialCreate` podaje id procesu i etapow,
   ktore juz powstaly - nie zakladaj procesu drugi raz, dopisz brakujace etapy.
   Na starszej instancji proces i poprawne etapy zostawaly mimo bledu.
-- **Powodow zmiany statusu, kategorii i tagow leada nie zalozysz z API.** To
-  slowniki TYLKO do odczytu - powstaja w panelu CRM. Gdy `findByName()` nic nie
+- **Powodow zmiany statusu leada, kategorii i tagow leada nie zalozysz z API.** To
+  slowniki TYLKO do odczytu - powstaja w panelu CRM (powody wygranej i przegranej
+  SZANSY - od API 2.23.0 juz tak, patrz katalog wyzej). Gdy `findByName()` nic nie
   znajdzie, dopytaj uzytkownika albo popros o dodanie pozycji w CRM; nie probuj
   wysylac nazwy zamiast id.
 - **Powod musi pasowac do statusu.** Leadowy nalezy do jednego statusu

@@ -26,6 +26,12 @@ final readonly class Lead
      *                                          po zapisie). Karta otwiera się jako okno nad listą leadów,
      *                                          stąd kotwica w adresie - nie sklejaj go samodzielnie
      * @param array<string, mixed> $raw         pełny rekord z API
+     *
+     * Pola od `$lastNoteAt` do `$firstMeetingAt` pochodzą z hurtowni CRM (API >= 2.23.0): data
+     * ostatniej notatki oraz ostatniej i pierwszej interakcji (telefon, mail, spotkanie). CRM
+     * wylicza je w tle, więc mogą chwilę odstawać od bieżącego stanu; null = brak danych albo
+     * starsza instancja.
+     * @param int|null $acl ZNACZNIK PRYWATNOŚCI (inny mechanizm niż obiektowy ACL): 0/null = publiczny, >0 = prywatny dla użytkownika o tym id
      */
     public function __construct(
         public int $id,
@@ -67,6 +73,16 @@ final readonly class Lead
         public array $leadTagIds,
         public ?string $url,
         public array $raw = [],
+        public ?string $lastNoteAt = null,
+        public ?string $lastInteractionAt = null,
+        public ?string $lastPhoneAt = null,
+        public ?string $lastEmailAt = null,
+        public ?string $lastMeetingAt = null,
+        public ?string $firstInteractionAt = null,
+        public ?string $firstPhoneAt = null,
+        public ?string $firstEmailAt = null,
+        public ?string $firstMeetingAt = null,
+        public ?int $acl = null,
     ) {
     }
 
@@ -115,6 +131,16 @@ final readonly class Lead
             leadTagIds: Cast::intList($row['leadTagIds'] ?? null),
             url: Cast::string($row['url'] ?? null),
             raw: $row,
+            lastNoteAt: Cast::string($row['lastNoteAt'] ?? null),
+            lastInteractionAt: Cast::string($row['lastInteractionAt'] ?? null),
+            lastPhoneAt: Cast::string($row['lastPhoneAt'] ?? null),
+            lastEmailAt: Cast::string($row['lastEmailAt'] ?? null),
+            lastMeetingAt: Cast::string($row['lastMeetingAt'] ?? null),
+            firstInteractionAt: Cast::string($row['firstInteractionAt'] ?? null),
+            firstPhoneAt: Cast::string($row['firstPhoneAt'] ?? null),
+            firstEmailAt: Cast::string($row['firstEmailAt'] ?? null),
+            firstMeetingAt: Cast::string($row['firstMeetingAt'] ?? null),
+            acl: Cast::int($row['acl'] ?? null),
         );
     }
 

@@ -65,6 +65,7 @@ Odczyt (`Lead`, `src/Dto/Lead.php`) niesie pola, których `LeadInput` NIE przyjm
 | `leadTagIds` | list<int> | tagi leada, priorytet malejąco (to samo pole przyjmuje zapis) |
 | `url` | ?string | link "otwórz w CRM" do karty leada (API >= 2.17.0, także w `->data` po zapisie) - do powiadomień dla ludzi; nie sklejaj adresu sam |
 | `closedAt`, `lastActivityAt`, `updatedAt` | ?string | znaczniki czasu z cyklu życia leada |
+| `lastNoteAt`, `lastInteractionAt`, `lastPhoneAt`, `lastEmailAt`, `lastMeetingAt`, `firstInteractionAt`, `firstPhoneAt`, `firstEmailAt`, `firstMeetingAt` | ?string | ostatnia notatka oraz ostatnia i pierwsza interakcja z leadem (API >= 2.23.0). CRM wylicza je w tle (hurtownia danych), więc mogą chwilę odstawać od bieżącego stanu; `null` = brak danych albo instancja < 2.23.0 |
 
 ## Model danych w skrócie
 
@@ -365,10 +366,11 @@ Dostępne filtry (komplet wg kontraktu): `leadStatusId`, `leadStageId`,
 `creatorUserId`, `contractorId`, `contactId`,
 `salesPipelineId`, `companyName`, `regon`, `domain`, `firstName`, `lastName`,
 `position`, `phone`, `phoneAlternative`, `street`, `postCode`, `city`, `region`,
-`district`, `country`, `updatedAfter`/`updatedBefore`,
+`district`, `country`, `email` (dowolny z adresów `emails` leada, dokładnie,
+bez rozróżniania wielkości liter), `updatedAfter`/`updatedBefore`,
 `createdAfter`/`createdBefore`,
 `customField[klucz]`, `sort`/`sortDir`, `page`/`limit` (`leadTagId` i `district`
-wymagają API >= 2.15.0). Do pełnego przebiegu
+wymagają API >= 2.15.0, `email` - API >= 2.24.0). Do pełnego przebiegu
 wszystkich stron użyj `iterate()` (wymusza `sort=id`, nie gubi rekordów - patrz
 [queries](../queries/README.md)).
 

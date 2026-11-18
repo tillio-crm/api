@@ -47,6 +47,7 @@ Pelna lista pol: `src/Dto/ProjectInput.php`.
 | `tasksDoneCount` | int | liczba zadan zamknietych. |
 | `tasksUndoneCount` | int | liczba zadan otwartych. |
 | `tasksOverdueCount` | int | liczba zadan po terminie - sygnal do raportu. |
+| `lastDoneTaskAt`, `nextTaskAt` | ?string | termin ostatniego wykonanego i najblizszego zadania projektu (API >= 2.23.0, wyliczane przez CRM w tle; null = brak danych albo starsza instancja). |
 | `updatedAt` | string | data ostatniej zmiany - do filtrow przyrostowych. |
 
 ## Mapowanie intencji uzytkownika na dane API

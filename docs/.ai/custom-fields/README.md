@@ -219,10 +219,17 @@ i mogłoby założyć duplikat).
   zawsze do konkretnych id; nowy lejek albo proces trzeba dopiąć, powtarzając
   `update(..., ['assignedTo' => 'all'])`. `assignedTo` przy encji bez podtypów
   (np. `contractor`) to 422 na tym polu.
-- **Opcji nie usuwasz ani nie zmieniasz przez API.** `appendOptions()` tylko
-  dopisuje; usunięcie albo zmiana nazwy opcji w CRM kasuje wartości w rekordach,
-  więc zostaje w panelu. `options` przy polu innego typu niż SELECT/MULTISELECT
-  i pusta lista opcji to 422.
+- **Opcji nie usuwasz ani nie wyłączasz przez API.** `appendOptions()` tylko
+  dopisuje. Zmiana NAZWY istniejącej opcji jest od API 2.23.0: w `update()` opcja
+  z `value` (`new CustomFieldOptionInput(name: 'Nowa nazwa', value: 2)`, `value` =
+  id opcji z `list()`) - wartości w rekordach zostają. `options` przy polu innego
+  typu niż SELECT/MULTISELECT i pusta lista opcji w `update()` to 422.
+- **Etykietę pola zmienisz od API 2.23.0** - `update()` z `name` (unikalna w encji,
+  do 128 znaków). Klucz pola i wartości w rekordach się nie zmieniają.
+- **Liczba z miejscami po przecinku to `type: 'DECIMAL'`** (API >= 2.23.0; bez
+  `config.precision` 2 miejsca). Na starszej instancji to samo daje `INT`
+  z `config.precision > 0`. Pole SELECT/MULTISELECT od API 2.23.0 można założyć
+  bez opcji i dopisać je później.
 - **`editableBy` tylko w kształcie `{userIds, departmentIds, groupIds}`.** Inny
   kształt (`userId`, płaska lista id) od API 2.14.0 to 422 - wcześniej powstawało
   pole widoczne dla wszystkich.

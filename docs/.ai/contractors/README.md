@@ -27,6 +27,23 @@ Kluczowa konsekwencja dla Ciebie: użytkownik poda nazwę typu ("klient",
 "dostawca"), a nie `contractorTypeId`. Twoim pierwszym krokiem jest zamiana tej
 nazwy na id przez słownik (patrz niżej), tak samo jak przy adresach i statusach.
 
+### Dane z hurtowni CRM (API >= 2.23.0)
+
+`Contractor` niesie też pola wyliczane przez CRM w tle: daty ostatniej i pierwszej
+interakcji (`lastInteractionAt`, `lastPhoneAt`, `lastEmailAt`, `lastMeetingAt`,
+`firstInteractionAt`, `firstPhoneAt`, `firstEmailAt`, `firstMeetingAt`), ostatniej
+notatki (`lastNoteAt`), ostatniego wykonanego i najbliższego zadania (`lastDoneTaskAt`,
+`nextTaskAt`), zamknięcia ostatniej szansy (`lastOpportunityCloseDate`, `Y-m-d`) oraz
+liczniki kontaktów, szans, zamówień, usług i umów (`contactsCount`,
+`activeContactsCount`, `opportunitiesCount`, `activeOpportunitiesCount`, `ordersCount`,
+`activeOrdersCount`, `servicesCount`, `servicesWithoutAgreementCount`,
+`agreementsCount`, `activeAgreementsCount`). Tylko odczyt, bez filtrów i sortowania.
+Do filtrowania "kontrahenci z otwartą szansą / bez otwartej szansy" służy filtr
+`hasActiveOpportunities` (`true`/`false`, API >= 2.24.0) - liczony na bieżąco,
+nie z hurtowni: `contractors()->list(['hasActiveOpportunities' => false])`.
+CRM wylicza je w tle (hurtownia danych), więc mogą chwilę odstawać od bieżącego stanu; `null` = brak danych albo instancja < 2.23.0.
+Na pytanie "z kim dawno nie rozmawialiśmy" odpowiada `lastInteractionAt`.
+
 ## Mapowanie intencji użytkownika na dane API
 
 | Użytkownik mówi | Potrzebujesz | Skąd wziąć |

@@ -7,6 +7,7 @@ namespace TillioCrm\Api\Resources;
 use TillioCrm\Api\Dto\CategoryInput;
 use TillioCrm\Api\Dto\DocumentCategory;
 use TillioCrm\Api\Dto\DocumentNumeration;
+use TillioCrm\Api\Dto\DocumentNumerationInput;
 use TillioCrm\Api\Dto\DocumentType;
 use TillioCrm\Api\Dto\DocumentTypeInput;
 use TillioCrm\Api\Dto\GeneratedDocument;
@@ -92,6 +93,34 @@ final readonly class GeneratedDocuments extends Resource
     public function numerations(): array
     {
         return self::mapList($this->client->get('v2/document/numerations'), DocumentNumeration::fromArray(...));
+    }
+
+    /**
+     * `POST /v2/document/numerations` - nowy schemat numeracji (API >= 2.24.0).
+     * Wymagane `schema` z `[NR]`; id trafia potem do `numerationId` typu dokumentu.
+     * Wymaga uprawnień administratora szablonów dokumentów. Usuwania przez API nie ma.
+     *
+     * @param DocumentNumerationInput|array<string, mixed> $input
+     */
+    public function createNumeration(DocumentNumerationInput|array $input): DocumentNumeration
+    {
+        return DocumentNumeration::fromArray(self::single(
+            $this->client->post('v2/document/numerations', self::payload($input)),
+        ));
+    }
+
+    /**
+     * `PUT /v2/document/numerations/{id}` - zmiana schematu numeracji (API >= 2.24.0).
+     * Działa na KOLEJNE dokumenty - numery już wystawione się nie zmieniają.
+     * Brak schematu = 404 `documentNumeration.notFound`.
+     *
+     * @param DocumentNumerationInput|array<string, mixed> $input
+     */
+    public function updateNumeration(int $id, DocumentNumerationInput|array $input): DocumentNumeration
+    {
+        return DocumentNumeration::fromArray(self::single(
+            $this->client->put('v2/document/numerations/' . $id, self::payload($input)),
+        ));
     }
 
     /**

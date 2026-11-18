@@ -221,6 +221,23 @@ Szkic (`draft`) schodzi automatycznie, gdy formularz pokryje wszystkie zmienne
 wykryte w pliku zrodlowym. Kategorie: `categories()`/`createCategory()`;
 numeracje: `numerations()`. Szczegoly w `src/Resources/GeneratedDocuments.php`.
 
+### Wlasny schemat numeracji (API >= 2.24.0)
+
+Schemat numeracji zakladasz i zmieniasz przez API - np. kontynuacja numeracji
+ofert z poprzedniego systemu. `schema` musi zawierac `[NR]`; znaczniki `[D]`,
+`[MM]`, `[YYYY]`, `[YY]`. Zmiana dziala na KOLEJNE dokumenty.
+
+```php
+use TillioCrm\Api\Dto\DocumentNumerationInput;
+
+$numeration = $client->generatedDocuments()->createNumeration(new DocumentNumerationInput(
+    schema: 'OFR/[NR]/[YYYY]',
+    resetPeriod: 'year',   // 'month' albo 'never'
+    startNumber: 120,      // pierwszy numer po resecie
+));
+// $numeration->id -> numerationId przy createType()
+```
+
 ## Pulapki
 
 - **`documentTypeId` jest wymagane.** Rozwiaz typ z nazwy przez `types()` +

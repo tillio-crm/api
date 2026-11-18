@@ -54,6 +54,7 @@ Odczyt (`Contact`, `src/Dto/Contact.php`) różni się od zapisu:
 | `contractorId` | ?int | GŁÓWNA kartoteka osoby |
 | `contractorIds` | list<int> | WSZYSTKIE kartoteki, do których osoba jest przypięta (osoba może należeć do wielu firm) |
 | `lastActivityAt`, `updatedAt` | ?string | znaczniki czasu z cyklu życia osoby |
+| `lastInteractionAt`, `lastEmailAt`, `lastOutgoingEmailAt`, `lastIncomingEmailAt`, `lastMeetingAt`, `contractorsCount`, `opportunitiesCount`, `activeOpportunitiesCount` | ?string / ?int | ostatnia interakcja, maile (wysłany i odebrany), spotkanie i liczniki firm oraz szans osoby (API >= 2.23.0). CRM wylicza je w tle (hurtownia danych), więc mogą chwilę odstawać od bieżącego stanu; `null` = brak danych albo instancja < 2.23.0 |
 | `url` | ?string | link "otwórz w CRM" do karty osoby (API >= 2.12.0). Kontakt otwiera się jako okno nad kartoteką firmy głównej, więc osoba bez firmy ma tu `null` - przydatne w powiadomieniach dla ludzi |
 
 ## Model danych w skrócie

@@ -13,6 +13,13 @@ final readonly class DictionaryEntry
 {
     /**
      * @param array<string, mixed> $raw pełny rekord z API
+     * @param bool|null            $isSystem  wpis systemowy CRM (od API 2.23.0; starsza instancja pola
+     *                                        nie zwraca - wychodzi null). Systemowych statusów kontrahenta
+     *                                        nie da się przemianować ani wyłączyć - PUT ze zmianą `name`
+     *                                        albo `active` to 422 `dictionary.systemReadonly`
+     * @param string|null          $icon      ikona z zestawu CRM (np. `fal fa-ruler`) - w rodzajach wydarzeń
+     *                                        kalendarza (`calendarEventTypes()`, od API 2.24.0)
+     * @param array<string, mixed>|null $acl tylko typy notatek: ACL typu `{userIds, departmentIds, groupIds}` (notatka nie ma własnego ACL, ograniczenia niesie jej typ); null = bez ograniczeń
      */
     public function __construct(
         public int $id,
@@ -25,6 +32,9 @@ final readonly class DictionaryEntry
         public ?bool $isUnique,
         public ?int $order,
         public array $raw = [],
+        public ?bool $isSystem = null,
+        public ?string $icon = null,
+        public ?array $acl = null,
     ) {
     }
 
@@ -44,6 +54,9 @@ final readonly class DictionaryEntry
             isUnique: Cast::bool($row['isUnique'] ?? null),
             order: Cast::int($row['order'] ?? null),
             raw: $row,
+            isSystem: Cast::bool($row['isSystem'] ?? null),
+            icon: Cast::string($row['icon'] ?? null),
+            acl: Cast::mapOrNull($row['acl'] ?? null),
         );
     }
 

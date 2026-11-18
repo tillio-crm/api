@@ -77,19 +77,23 @@ final readonly class CustomFields extends Resource
      * API 2.14.0 napis "false" albo 1/0 to 422, wcześniej napis był brany za zgodę).
      * Od API 2.17.0 `assignedTo` nie jest wymagane, o ile jest `options`; input bez
      * obu to 422 `body.required`, a `assignedTo` przy encji bez podtypów - 422.
-     * Innych właściwości definicji nie da się zmienić - pole z błędną definicją
-     * trzeba założyć od nowa.
+     * Typu, wymagalności i uprawnień pola nie da się zmienić - pole z błędną
+     * definicją trzeba założyć od nowa.
      *
      * Od API 2.18.0 także `config` - link pola URL (`anchor`, `target`); samą zmianę
      * linku robi wygodniej {@see updateLink()}.
      *
-     * Odpowiedź w `WriteResult::$data`: `key`, `assignedTo` (tylko encje
+     * Od API 2.23.0 także `name` (nowa etykieta pola; klucz i wartości w rekordach
+     * zostają) i zmiana nazwy istniejącej opcji: w `options` opcja z `value`
+     * (`new CustomFieldOptionInput(name: 'Nowa nazwa', value: 2)`).
+     *
+     * Odpowiedź w `WriteResult::$data`: `key`, `name` (od API 2.23.0), `assignedTo` (tylko encje
      * z podtypami), `options` (tylko SELECT/MULTISELECT, od API 2.17.0) i `config`
      * (tylko pola URL, od API 2.18.0) - typowany widok:
      * `CustomFieldUpdateResult::fromArray($result->data)`.
      * `WriteResult::$id` jest tu zawsze null (definicję adresuje klucz).
      *
-     * @param CustomFieldUpdateInput|array{assignedTo?: list<int>|'all', allowUnassign?: bool, options?: list<string|array{name: string, color?: string}>, config?: array{anchor?: string|null, target?: string}} $input
+     * @param CustomFieldUpdateInput|array{assignedTo?: list<int>|'all', allowUnassign?: bool, options?: list<string|array{name: string, color?: string, value?: int}>, config?: array{anchor?: string|null, target?: string}, name?: string} $input
      */
     public function update(string $entity, string $key, CustomFieldUpdateInput|array $input): WriteResult
     {

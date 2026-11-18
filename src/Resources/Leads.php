@@ -39,10 +39,12 @@ final readonly class Leads extends Resource
      * `regon`, `domain`, `firstName`, `lastName`, `position`, `phone`,
      * `phoneAlternative`, `street`, `postCode`, `city`, `region`, `district`,
      * `country`, `updatedAfter`/`updatedBefore`, `createdAfter`/`createdBefore`,
-     * `customField[klucz]`, `sort`/`sortDir`, `page`/`limit`.
+     * `email` (lead z tym adresem wśród swoich `emails`, dokładnie, bez rozróżniania
+     * wielkości liter; API >= 2.24.0), `customField[klucz]`, `sort`/`sortDir`,
+     * `page`/`limit`.
      *
-     * `leadTagId` i `district` wymagają API >= 2.15.0 - starsza instancja
-     * odrzuci nieznany parametr błędem 400.
+     * `leadTagId` i `district` wymagają API >= 2.15.0, `email` - API >= 2.24.0;
+     * starsza instancja odrzuci nieznany parametr błędem 400.
      *
      * Filtry id (`id`, `ownerUserId`, `leadStatusId`, `contractorId`...) przyjmują
      * od API 2.17.0 listę do 100 wartości: `['id' => [659, 660]]`. Id nieobecne

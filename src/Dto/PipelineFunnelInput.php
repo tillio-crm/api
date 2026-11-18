@@ -15,6 +15,9 @@ final readonly class PipelineFunnelInput implements Arrayable
      *                                                                 `{userIds?, departmentIds?, groupIds?}`;
      *                                                                 puste = bez ograniczeń
      * @param list<ProcessStageInput|array<string, mixed>>|null $stages etapy zakładane razem z lejkiem
+     * @param bool|null $active   PRZESTARZAŁE od API 2.23.0 (działa do 3.0.0) - użyj `isActive`
+     * @param bool|null $isActive aktywność (API >= 2.23.0; ta sama nazwa co w odczycie). Na starszej
+     *                            instancji podaj `active`. Oba naraz to 422 `body.conflictingFields`
      */
     public function __construct(
         public ?string $name = null,
@@ -24,6 +27,7 @@ final readonly class PipelineFunnelInput implements Arrayable
         public ?bool $active = null,
         public ?array $acl = null,
         public ?array $stages = null,
+        public ?bool $isActive = null,
     ) {
     }
 
@@ -43,6 +47,7 @@ final readonly class PipelineFunnelInput implements Arrayable
             'requireChangeReason' => $this->requireChangeReason,
             'automaticAmountUpdate' => $this->automaticAmountUpdate,
             'active' => $this->active,
+            'isActive' => $this->isActive,
             'acl' => $this->acl,
             'stages' => $stages,
         ]);

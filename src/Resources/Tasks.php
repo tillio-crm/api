@@ -170,6 +170,28 @@ final readonly class Tasks extends Resource
     }
 
     /**
+     * `GET /v2/task/templates` - wszystkie szablony zadań, także nieaktywne
+     * (`active: false`), w tym samym kształcie co odpowiedź `createTemplate()`.
+     * Kolejność: `priority` malejąco, potem nazwa. Wymaga uprawnienia
+     * `task.templateAdmin` (bez niego 403) i API >= 2.23.0 (starsza instancja: 405).
+     *
+     * @return list<TaskTemplate>
+     */
+    public function templates(): array
+    {
+        return self::mapList($this->client->get('v2/task/templates'), TaskTemplate::fromArray(...));
+    }
+
+    /**
+     * `GET /v2/task/templates/{id}` - jeden szablon zadania (API >= 2.23.0,
+     * uprawnienie `task.templateAdmin`).
+     */
+    public function getTemplate(int $id): TaskTemplate
+    {
+        return TaskTemplate::fromArray(self::single($this->client->get('v2/task/templates/' . $id)));
+    }
+
+    /**
      * `POST /v2/task/templates` - nowy szablon zadania (wymagane `name`).
      * Wymaga API >= 2.4.0.
      *

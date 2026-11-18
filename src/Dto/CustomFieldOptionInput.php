@@ -9,6 +9,12 @@ namespace TillioCrm\Api\Dto;
  * `CustomFieldInput::$options` (zakładanie pola) oraz `CustomFieldUpdateInput::$options`
  * i `customFields()->appendOptions()` (dopisanie do istniejącego pola, API >= 2.17.0).
  * Opcję bez koloru można podać zwykłym stringiem - ten obiekt jest potrzebny dla koloru.
+ *
+ * Z `value` (id istniejącej opcji, API >= 2.23.0) ten sam obiekt w
+ * `CustomFieldUpdateInput::$options` oznacza ZMIANĘ NAZWY (i opcjonalnie koloru)
+ * tej opcji - wartości zapisane w rekordach zostają:
+ *
+ *     new CustomFieldOptionInput(name: 'Meta Lead Ads', value: 2)
  */
 final readonly class CustomFieldOptionInput implements Arrayable
 {
@@ -17,16 +23,22 @@ final readonly class CustomFieldOptionInput implements Arrayable
      *                           rozpoznaje opcje już obecne w polu (porównanie dokładne,
      *                           po obcięciu spacji na końcach)
      * @param string|null $color kolor opcji w CRM, np. `#1877f2`; null = domyślny kolor CRM
+     *                           (przy zmianie nazwy: kolor bez zmian)
+     * @param int|null    $value id istniejącej opcji (`options[].value` z `customFields()->list()`)
+     *                           - tylko w `CustomFieldUpdateInput::$options`, API >= 2.23.0;
+     *                           null = opcja do dopisania
      */
     public function __construct(
         public string $name,
         public ?string $color = null,
+        public ?int $value = null,
     ) {
     }
 
     public function toArray(): array
     {
         return Cast::withoutNulls([
+            'value' => $this->value,
             'name' => $this->name,
             'color' => $this->color,
         ]);

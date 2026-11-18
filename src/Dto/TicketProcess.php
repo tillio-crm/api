@@ -8,14 +8,15 @@ namespace TillioCrm\Api\Dto;
  * Proces obsługi zgłoszeń (odczyt) - z zagnieżdżonymi etapami.
  * `resolutionTimeMinutes` = SLA w minutach (0 = brak).
  *
- * API zwraca pole `isActive`, a przy zapisie przyjmuje `active`
- * ({@see TicketProcessInput}) - to kontrakt, nie literówka.
+ * Od API 2.23.0 zapis przyjmuje tę samą nazwę `isActive` ({@see TicketProcessInput::$isActive});
+ * wcześniej tylko `active`, które działa do API 3.0.0 jako przestarzałe.
  */
 final readonly class TicketProcess
 {
     /**
      * @param list<ProcessStage>   $stages etapy procesu
      * @param array<string, mixed> $raw    pełny rekord z API
+     * @param array<string, mixed>|null $acl ograniczenie widoczności procesu `{userIds, departmentIds, groupIds}`; null = bez ograniczeń
      */
     public function __construct(
         public int $id,
@@ -26,6 +27,7 @@ final readonly class TicketProcess
         public ?bool $autoTicket,
         public array $stages,
         public array $raw = [],
+        public ?array $acl = null,
     ) {
     }
 
@@ -43,6 +45,7 @@ final readonly class TicketProcess
             autoTicket: Cast::bool($row['autoTicket'] ?? null),
             stages: array_map(ProcessStage::fromArray(...), Cast::rows($row['stages'] ?? null)),
             raw: $row,
+            acl: Cast::mapOrNull($row['acl'] ?? null),
         );
     }
 

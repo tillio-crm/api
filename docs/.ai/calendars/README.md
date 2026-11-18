@@ -36,7 +36,7 @@ Wszystkie pola:
 | `contactId` | `int` | Powiazana osoba kontaktowa (API >= 2.8.0). Z `contacts()->list([...])`. |
 | `taskId` | `int` | Powiazane zadanie. Z kontekstu/`tasks()->list([...])`. |
 | `ticketId` | `int` | Powiazane zgloszenie. Z kontekstu/`tickets()->list([...])`. |
-| `eventTypeId` | `int` | Typ wydarzenia ze slownika CRM. Pominiete = domyslny; gdy nie znasz id - pomin, nie zgaduj. |
+| `eventTypeId` | `int` | Rodzaj wydarzenia ("Pomiar", "Montaz") z `dictionaries()->calendarEventTypes()` (API >= 2.24.0). Pominiete = domyslny; gdy nie znasz id - pomin, nie zgaduj. |
 | `sendNotifications` | `bool` | Czy rozeslac zaproszenia i powiadomienia. Domyslnie `true` po stronie API; ustaw `false`, gdy wpis ma byc cichy. |
 
 Pola odczytu warte uwagi:
@@ -95,7 +95,7 @@ Konsekwencje dla Ciebie:
 | "zapros jan@... i anna@..." | `attendees: [['email' => ...], ...]` | adresy wprost; `name` opcjonalnie |
 | "caly dzien" | `allDay: true` | z tekstu |
 | "bez wysylania zaproszen" | `sendNotifications: false` | z tekstu |
-| "typ: Telefon" | `eventTypeId` | slownik typow wydarzen CRM; brak dopasowania = pomin/dopytaj |
+| "typ: Telefon" | `eventTypeId` | `findByName($client->dictionaries()->calendarEventTypes(), 'Telefon')` (API >= 2.24.0); brak dopasowania = pomin/dopytaj albo zaloz rodzaj `createCalendarEventType()` |
 | "co ma w kalendarzu w tym tygodniu" | `events(calendarId, from, to)` | zakres dat tygodnia |
 
 ## Scenariusz flagowy: spotkanie w kalendarzu handlowca z klientem
@@ -221,6 +221,12 @@ $tilioTypeId = findByName($types, 'Tillio');
   rzutuj na int, nie porownuj liczbowo z id encji CRM.
 - **`createEvent()` zwraca `CalendarEvent`, nie `WriteResult`.** Nie szukaj tu
   `->id` jako int ani `->created` - masz pelne DTO wydarzenia.
+- **Zaproszenia moga nie wyjsc mimo `sendNotifications: true`** (API >= 2.22.0).
+  Gdy konto klucza API nie ma strefy czasowej, ta wersja CRM nie rozsyla
+  zaproszen: wydarzenie zapisuje sie bez nich, a powod jest w
+  `$event->warnings['sendNotifications']` (kod `calendar.notificationsNotSent`).
+  NIE ponawiaj - wydarzenie juz istnieje; przekaz uzytkownikowi, ze zaproszenia
+  trzeba wyslac recznie. Starsze API konczylo ten przypadek bledem 500.
 - **Wydarzenie zaklada sie u WLASCICIELA kalendarza.** Wpisujac spotkanie "u
   handlowca", wybierz jego glowny kalendarz (`isMainFor`), bo to on ma byc
   organizatorem - nie wpisuj do pierwszego znalezionego.
@@ -228,8 +234,10 @@ $tilioTypeId = findByName($types, 'Tillio');
   ponawia deterministycznego 503 - zlap wyjatek, sprawdz `$client->modules()`
   i zglos uzytkownikowi zamiast probowac ponownie. Lista samych kalendarzy
   (`list`/`get`) dziala niezaleznie od modulu wydarzen.
-- **`eventTypeId` ze slownika CRM** - gdy uzytkownik poda nazwe typu spoza
-  slownika, pomin pole albo dopytaj, nie zgaduj id.
+- **`eventTypeId` ze slownika CRM** (`calendarEventTypes()`, API >= 2.24.0) -
+  gdy uzytkownik poda nazwe typu spoza slownika, pomin pole albo dopytaj, nie
+  zgaduj id. Nie mylic z `calendarTypes()` - to rodzaje KALENDARZY
+  (Tillio/Microsoft/Google), nie wydarzen.
 - **Wersje**: kalendarze od API 2.2.0, wydarzenia od 2.3.0 (jednolite strefy
   w datach od 2.3.1). Na starszej instancji trasy wydarzen nie beda dzialac.
 - **`contactId` wymaga API >= 2.8.0.** Powiazanie osoby kontaktowej (zapis

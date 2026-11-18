@@ -24,6 +24,8 @@ final readonly class CustomFieldUpdateResult
      *                                                 `anchor`, `target`, `target_option`) - wygodniej
      *                                                 przez {@see linkAnchor()} i {@see linkTarget()}
      * @param array<string, mixed>         $raw        pełne `data` odpowiedzi
+     * @param string|null                  $name       etykieta pola po zapisie (od API 2.23.0;
+     *                                                 starsza instancja jej nie zwraca - null)
      */
     public function __construct(
         public string $key,
@@ -31,6 +33,7 @@ final readonly class CustomFieldUpdateResult
         public ?array $options,
         public ?array $config,
         public array $raw = [],
+        public ?string $name = null,
     ) {
     }
 
@@ -47,6 +50,7 @@ final readonly class CustomFieldUpdateResult
                 : null,
             config: Cast::mapOrNull($row['config'] ?? null),
             raw: $row,
+            name: Cast::string($row['name'] ?? null),
         );
     }
 

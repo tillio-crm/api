@@ -14,7 +14,8 @@ Zadanie tworzy się przez `TaskInput`. Przy tworzeniu API WYMAGA:
 
 Reszta jest opcjonalna: `description`, `priority`, `ownerUserId`,
 `contractorId`, `contactId`, `pipelineItemId`, `leadId`, `startDate`, `dueDate`,
-`taskStatusId`, `taskTagIds` (API >= 2.21.0), `customField`. Pełna lista pól:
+`taskStatusId`, `taskTagIds` (API >= 2.21.0), `projectId` (API >= 2.24.0),
+`customField`. Pełna lista pól:
 `src/Dto/TaskInput.php`.
 
 Kluczowa konsekwencja dla Ciebie: użytkownik NIGDY nie poda `assignedUserIds`
@@ -218,9 +219,16 @@ Jeśli w instancji są szablony zadań, możesz je wypisać i użyć jako punktu
 wyjścia (nazwa, domyślni wykonawcy, szacowany czas, termin w dniach):
 
 ```php
-$templates = $client->tasks()->templateCategories();   // kategorie szablonow
-// tworzenie z szablonu: patrz Tasks::createTemplate i docs/examples/tasks.md
+$categories = $client->tasks()->templateCategories();  // kategorie szablonow
+$templates = $client->tasks()->templates();            // szablony (API >= 2.23.0, uprawnienie task.templateAdmin)
+$template = $client->tasks()->getTemplate($templates[0]->id);
+// $template->title, ->body, ->assignedUserIds, ->tagIds, ->eta, ->dueInDays, ->active
+// zakladanie szablonu: Tasks::createTemplate i docs/examples/tasks.md
 ```
+
+`templates()` zwraca takze szablony nieaktywne (`active: false`) - do
+podpowiedzi bierz tylko aktywne. Bez uprawnienia `task.templateAdmin` lista
+konczy sie 403, a na instancji < 2.23.0 trasa odczytu nie istnieje (405).
 
 ## Pułapki
 
@@ -233,7 +241,13 @@ $templates = $client->tasks()->templateCategories();   // kategorie szablonow
 - **`taskStatusId` z nazwy bywa null**, gdy użytkownik poda nazwę spoza słownika
   danej instancji - wtedy dopytaj, nie wstawiaj przypadkowego id.
 - **Odczyt vs zapis**: `Task` (odczyt) ma pola, których `TaskInput` nie przyjmuje
-  (np. `estimatedTime`, `projectId`, `endDate`) - są ustawiane po stronie CRM.
+  (np. `estimatedTime`, `endDate`) - są ustawiane po stronie CRM.
+- **Zadanie w projekcie: `projectId` (API >= 2.24.0).** W `create()` zakłada
+  zadanie w projekcie (`projects()`); zadanie dostaje kontrahenta projektu, więc
+  `contractorId` razem z `projectId` to 422. W `update()` przepina zadanie
+  (z podzadaniami) do innego projektu, a `['projectId' => null]` odpina je.
+  Nieistniejący albo zarchiwizowany projekt to 422. Na starszej instancji pole
+  jest odrzucane jako nieznane.
 - **`pipelineItemId` musi pasować do kontrahenta zadania (API >= 2.13.0).** Szansa
   innego kontrahenta niż `contractorId` to 422 na `pipelineItemId`; bez
   `contractorId` zadanie dostaje kontrahenta szansy. W `update()` sama zmiana

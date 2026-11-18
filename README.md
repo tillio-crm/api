@@ -74,7 +74,24 @@ jednorazowe hasła) są zneutralizowane w kodzie, zanim żądanie w ogóle wyjdz
   zamówień (`OrderInput::$customField`, `customFields()->list('order')`) oraz
   kolor i kolejność statusów zamówień (`color`, `order` w `createOrderStatus()`)
   od **2.20.0**, tagi zadań (`Task::$taskTagIds`, `TaskInput::$taskTagIds`, filtr
-  `taskTagId`) od **2.21.0**. Wywołanie
+  `taskTagId`) od **2.21.0**, ostatnia aktywność szansy (`PipelineItem::$lastActivityAt`)
+  i ostrzeżenia przy wydarzeniu kalendarza (`CalendarEvent::$warnings`) od **2.22.0**,
+  odczyt i edycja użytkownika (`users()->get()`, `update()`, `roleIds`,
+  `departmentId`, hasło startowe tylko z `returnPassword`), etapy jednego lejka
+  (`dictionaries()->pipelineFunnelStages()`), zapis powodów wygranej i przegranej
+  (`createPipelineStatusChangeReason()`), odczyt szablonów zadań
+  (`tasks()->templates()`), pola z hurtowni CRM w kontrahencie, kontakcie, leadzie,
+  szansie i projekcie, `isSystem` w słownikach, `isActive` w zapisie procesów
+  i lejków, zmiana nazwy pola niestandardowego i jego opcji od **2.23.0**, cele
+  (`goals()`), zespół lidera (`SystemUser::$leaderOf`, `UserUpdateInput::$leaderOf`),
+  rodzaje wydarzeń kalendarza (`dictionaries()->calendarEventTypes()`), zadanie
+  w projekcie (`TaskInput::$projectId`), licencja w `whoami()`, filtry
+  `hasActiveOpportunities` kontrahentów i `email` leadów, włączanie modułów
+  (`updateModule()`), zapis numeracji dokumentów (`createNumeration()`), pola
+  wymagane etapu lejka (`requiredFields`), proces leadowy bez statusów szablonu
+  (`templateStatuses`), odczyt i włączanie automatyzacji (`automations()`) od
+  **2.24.0**, pulpity (`dashboards()`) od **2.25.0** oraz zakładanie i edycja
+  automatyzacji z warunkami i akcjami od **2.26.0**. Wywołanie
   funkcji, której CRM instalacji jeszcze nie ma, kończy się `FeatureNotSupportedException`
   (501); trasy spoza wersji API - błędem 404, a nieznany na starszej instancji
   parametr zapytania - błędem 400.
@@ -174,9 +191,12 @@ Każdy zasób to jawna metoda fasady (IDE i analiza statyczna widzą typy):
 | `textMessages()` | wiadomości SMS (API >= 2.10.0) | [docs/.ai/text-messages/](docs/.ai/text-messages/README.md) |
 | `lookup()` | kto dzwoni i kto pisze: szukanie po numerze (API >= 2.10.0) i po adresie e-mail (API >= 2.15.0) | [docs/.ai/lookup/](docs/.ai/lookup/README.md) |
 | `integrations()` | konfiguracja Tillio Calls (API >= 2.11.0) | [docs/.ai/integrations/](docs/.ai/integrations/README.md) |
+| `goals()` | cele sprzedażowe i aktywnościowe z realizacją (API >= 2.24.0) | [docs/.ai/goals/](docs/.ai/goals/README.md) |
+| `dashboards()` | pulpity, widgety, filtry widgetów (API >= 2.25.0) | [docs/.ai/dashboards/](docs/.ai/dashboards/README.md) |
+| `automations()` | automatyzacje: odczyt i włączanie (API >= 2.24.0), zapis warunków i akcji (API >= 2.26.0) | [docs/.ai/automations/](docs/.ai/automations/README.md) |
 
 Systemowe na fasadzie: `health()`, `whoami()`, `selfcheck()`, `openapi()`,
-`modules()` - [docs/examples/systemowe.md](docs/examples/systemowe.md).
+`modules()`, `updateModule()` - [docs/examples/systemowe.md](docs/examples/systemowe.md).
 
 Fasada udostępnia też warstwę surową - przydatną w nietypowych scenariuszach
 i wtedy, gdy Twoja instancja API ma trasę nowszą niż to wydanie SDK:
@@ -444,7 +464,7 @@ vendor/bin/phpunit
 vendor/bin/phpstan analyse --memory-limit=1G
 ```
 
-Zestaw zawiera test kontraktowy (`RouteCoverageTest` - każda z 243 tras mapy
+Zestaw zawiera test kontraktowy (`RouteCoverageTest` - każda z 276 tras mapy
 wskazuje istniejącą metodę SDK; pełne porównanie 1:1 ze specyfikacją instancji
 włączysz, pobierając `GET /v2/openapi.json` i ustawiając `TILLIO_OPENAPI_FILE`)
 oraz test przenośności (zero zależności spoza `TillioCrm\Api` w `src/`).

@@ -1,7 +1,9 @@
 # Użytkownicy systemowi
 
 ```php
+use TillioCrm\Api\Dto\SystemUser;
 use TillioCrm\Api\Dto\UserInput;
+use TillioCrm\Api\Dto\UserUpdateInput;
 use TillioCrm\Api\Exception\TransportException;
 use TillioCrm\Api\Exception\UserLimitReachedException;
 
@@ -40,6 +42,17 @@ foreach ($client->users()->iterateActivity() as $activity) {
 // Jedno konto (konto techniczne i nieistniejące id = 404)
 $activity = $client->users()->getActivity(12);
 
+// Jedno konto i jego zmiana (API >= 2.23.0). roleIds to KOMPLETNA lista docelowa.
+$user = $client->users()->get(12);
+$user->departmentId;
+$user->roleIds;                    // [2, 5]
+$result = $client->users()->update(12, new UserUpdateInput(
+    jobTitle: 'Kierownik serwisu',
+    departmentId: 4,
+    roleIds: [5],
+));
+$updated = SystemUser::fromArray($result->data);
+
 // Tworzenie konta - PRZECZYTAJ ZANIM UŻYJESZ:
 //  - odpowiedź niesie JEDNORAZOWE hasło startowe: nie da się go odczytać później,
 //    przekaż użytkownikowi od razu, nie zapisuj w logach,
@@ -58,12 +71,13 @@ try {
         contactEmail: 'kontakt@firma.example',
         gender: 'male',                 // male | female | unspecified
         userStatusId: 1,               // dictionaries()->userStatuses()
-        roleId: 2,                     // dictionaries()->userRoles()
         departmentId: 3,               // dictionaries()->userDepartments()
+        roleIds: [2],                  // dictionaries()->userRoles(); API < 2.23.0: roleId: 2
+        returnPassword: true,          // API >= 2.23.0: bez tego hasło nie wraca
     ));
 
     $created->user->id;
-    $created->temporaryPassword;       // przekaż OD RAZU; system wymusi zmianę
+    $created->temporaryPassword;       // przekaż OD RAZU; system wymusi zmianę (null bez returnPassword)
     $created->warnings;                // np. ostrzeżenie o kalendarzu
 } catch (UserLimitReachedException) {
     // brak wolnej licencji - stan biznesowy: zatrzymaj i pokaż człowiekowi
