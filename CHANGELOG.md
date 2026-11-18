@@ -638,7 +638,9 @@ Pierwsze wydanie. Wymaga Tillio API v2 w wersji **co najmniej 2.0.4**
 - Selfcheck z raportem (HTTP 500 z raportem dryfu to wynik, nie awaria),
   `health()`, `whoami()`, `openapi()`, `modules()`.
 
-[Unreleased]: https://github.com/tillio-crm/api/compare/0.9.0...HEAD
+[Unreleased]: https://github.com/tillio-crm/api/compare/0.11.0...HEAD
+[0.11.0]: https://github.com/tillio-crm/api/compare/0.10.0...0.11.0
+[0.10.0]: https://github.com/tillio-crm/api/compare/0.9.0...0.10.0
 [0.9.0]: https://github.com/tillio-crm/api/compare/0.8.0...0.9.0
 [0.8.0]: https://github.com/tillio-crm/api/compare/0.7.0...0.8.0
 [0.7.0]: https://github.com/tillio-crm/api/compare/0.6.0...0.7.0
