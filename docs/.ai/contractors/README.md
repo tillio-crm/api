@@ -55,6 +55,8 @@ Na pytanie "z kim dawno nie rozmawialiśmy" odpowiada `lastInteractionAt`.
 | "znajdź firmę po NIP" | `list(['taxId' => ...])->first()` | odczyt, nie zgadywanie id |
 | "znajdź firmę po nazwie" | `list(['name' => ...])->first()` | odczyt |
 | "dodaj adres w Warszawie" | `addAddress(id, AddressInput)` | `addressTypeId` ze słownika `addressTypes()` |
+| "zmień adres siedziby" | `updateAddress(addressId, AddressInput)` | id adresu z `addresses(id)`, nie dodawaj drugiego |
+| "zaktualizuj dane firmy z GUS" | `update(id, [], new WriteOptions(taxIdLookup: 'validateAndUpdate'))` | NIP z kartoteki (API >= 2.27.0) |
 | "nasze id ERP to K-0001" | `customField: ['erp_id' => 'K-0001']` | pole niestandardowe instancji |
 | "zaimportuj listę firm" | `upsert([...], WriteOptions)` | batch, wynik per pozycja |
 
@@ -169,6 +171,27 @@ $addresses = $client->contractors()->addresses(7);   // list<Address>
 $client->contractors()->updateAddress($addresses[0]->id, new AddressInput(city: 'Krakow'));
 ```
 
+Adres typu unikalnego (`isUnique` w `addressTypes()`, np. Podstawowy) podany
+w `update()` kontrahenta zastępuje istniejący adres tego typu (API >= 2.27.0;
+pola nieprzesłane są czyszczone). Jedynego adresu Podstawowego nie usuniesz -
+`deleteAddress()` da 422 `address.primaryRequired`.
+
+### Odświeżenie danych firmy z GUS (API >= 2.27.0)
+
+```php
+use TillioCrm\Api\Dto\WriteOptions;
+
+// NIP z kartoteki; nadpisuje nazwę, pełną nazwę, REGON, formę prawną i adres Podstawowy.
+$result = $client->contractors()->update(7, [], new WriteOptions(taxIdLookup: 'validateAndUpdate'));
+foreach ($result->warnings as $field => $warning) {
+    // registryAddressShared - firma współdzielona przez kilku kontrahentów: adres zmienił się u wszystkich
+    // registryAddress - kilka adresów Podstawowych, zaktualizowano najstarszy
+}
+```
+
+`validateOnly` tylko sprawdza NIP w GUS (wynik w ostrzeżeniach), bez zapisu.
+Kontrahent bez NIP-u = 422 `body.taxIdRequired`.
+
 ### Upsert paczki firm
 
 Import listy firm rób przez `upsert()` - jedno żądanie na paczkę. HTTP jest
@@ -279,6 +302,9 @@ $unlinked = $client->contractors()->list([
   enumem.
 - **`address` to LISTA.** Pojedynczy obiekt adresu w `ContractorInput` jest
   odrzucany - podawaj `[new AddressInput(...)]`, nawet dla jednego adresu.
+- **Adres typu unikalnego w `update()` zastępuje istniejący** (API >= 2.27.0) -
+  wysyłaj komplet pól adresu, bo nieprzesłane (także kraj) zostaną wyczyszczone.
+  Na starszym API ten sam zapis dokładał drugi adres Podstawowy.
 - **Odczyt vs zapis**: `include=address` działa tylko na liście
   (`list(['include' => 'address'])`), nie na `get()` - pojedynczą kartotekę
   z adresami złóż z `get()` plus `addresses()`.

@@ -5,6 +5,57 @@ z perspektywy konsumenta SDK; wpisy grupowane per wydanie (przy 0.1.0 wszystko
 jest nowe, od kolejnych wydań sekcje Dodane/Zmienione/Naprawione).
 Wersjonowanie: semver (przed 1.0.0 zmiany łamiące = minor).
 
+## [Unreleased]
+
+Dostosowanie do kontraktu API 2.26.1 - 2.27.0: usługi i produkty szansy, ochrona
+przed duplikatem przy generowaniu dokumentu, stronicowana lista dokumentów
+kontrahenta i odświeżenie kontrahenta z GUS. Tras nie przybyło (276 z 276).
+Minor - nowe metody, pola i wyjątek; bez zmian łamiących w sygnaturach.
+
+### Dodane
+- Usługi i produkty dopięte do szansy (API >= 2.27.0): `include=services,products`
+  w `pipelineItems()->list()`, `iterate()` i `get($id, include: ['services', 'products'])`.
+  `PipelineItem` dostaje `$services` (`list<PipelineItemService>`) i `$products`
+  (`list<PipelineItemProduct>`) - `null`, gdy nie poproszono. Usługa: pozycja katalogu,
+  cena, płatność procentowa (to nie rabat), waluta, okres rozliczeniowy, czas trwania
+  umowy, pola niestandardowe wpisane przy szansie; produkt: produkt z katalogu, SKU,
+  jednostka, ilość, cena, waluta. Pozycje już przeniesione do usług kontrahenta albo do
+  zamówienia też są na liście (`transferred`, `serviceId`, `orderId`).
+- `GeneratedDocumentInput::$externalId` i `GeneratedDocument::$externalId` (API >= 2.27.0):
+  własny znacznik dokumentu, zarazem klucz idempotencji. Ponowienie `create()` z tym samym
+  znacznikiem (np. po zerwanym połączeniu przez proxy) oddaje już wygenerowany dokument
+  zamiast drugiego; przykład joba odpornego na 409 i 502 w PHPDoc `create()`
+  i w `docs/.ai/generated-documents`.
+- `WriteResult::$replayed` - odpowiedź jest powtórką wcześniejszego zapisu z tym samym
+  kluczem idempotencji (nagłówek `Idempotent-Replayed`; w trybie proxy nagłówek nie
+  dociera, wtedy zawsze `false`).
+- `DocumentGenerationInProgressException` (409 `document.generationInProgress`) z
+  `retryAfterSeconds` - generowanie z tym samym `externalId` jeszcze trwa; odczekaj
+  i ponów z tym samym znacznikiem. Klient nie ponawia tego sam.
+- `generatedDocuments()->listPage()` (strona z metadanymi `Page`) i `iterate()`
+  (wszystkie strony, stabilnie po id rosnąco) - lista dokumentów kontrahenta jest od
+  API 2.27.0 stronicowana; filtry `externalId`, `documentTypeId`, `salesPipelineId`,
+  `documentStatusId`, `creatorUserId`, `id`, `createdAfter`/`createdBefore`, `sort`/`sortDir`.
+- `contractors()->update($id, $input, $options)` przyjmuje `WriteOptions` z `taxIdLookup`
+  i `failOnInvalidTaxId` (API >= 2.27.0): `validateAndUpdate` odświeża kartotekę z GUS -
+  nazwę, pełną nazwę, REGON, formę prawną i adres Podstawowy; NIP z kartoteki, gdy nie ma
+  go w input. Dotychczasowe wywołania bez trzeciego argumentu działają bez zmian.
+
+### Zmienione
+- `generatedDocuments()->list()` zwraca nadal `list<GeneratedDocument>`, ale od API 2.27.0
+  to JEDNA STRONA (bez `limit` - 100 najnowszych), a nie wszystkie dokumenty. Gdy
+  potrzebujesz kompletu, przejdź na `iterate($contractorId)`; nieznany parametr listy
+  to teraz 400.
+- Opisy w PHPDoc i `docs/.ai`: adres typu unikalnego w `contractors()->update()` i w
+  upsercie zastępuje istniejący adres tego typu (wcześniej dokładał drugi Podstawowy),
+  `deleteAddress()` jedynego adresu Podstawowego = 422 `address.primaryRequired`,
+  duplikat schematu numeracji = 422 `body.duplicateValue` (API >= 2.26.1).
+
+### Naprawione
+- `GeneratedDocument::$error` wypełnia się także na API sprzed 2.26.2, które wysyłało
+  szczegóły błędu generowania jako tekst z JSON-em - SDK dekoduje oba kształty (wcześniej
+  na starszym API było tu zawsze `null`).
+
 ## [0.11.0] - 2026-11-18
 
 Dostosowanie do kontraktu API 2.24.0 - 2.26.0: 26 nowych tras (276 z 276) - cele,

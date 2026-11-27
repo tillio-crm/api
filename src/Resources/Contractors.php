@@ -104,12 +104,33 @@ final readonly class Contractors extends Resource
      * (pola pominięte zostają bez zmian). Jawny null (czyszczenie pola,
      * np. `externalId`) wymaga fallbacku tablicowego.
      *
+     *     // Odświeżenie kartoteki danymi z GUS (API >= 2.27.0) - NIP z kartoteki.
+     *     $result = $client->contractors()->update(949533, [], new WriteOptions(taxIdLookup: 'validateAndUpdate'));
+     *     $result->warnings; // np. registryAddressShared - firma współdzielona przez kilku kontrahentów
+     *
+     * Opcje (API >= 2.27.0; z `WriteOptions` PUT przyjmuje tylko te dwie, resztę
+     * API odrzuci): `taxIdLookup` - `validateOnly` sprawdza NIP w GUS, a
+     * `validateAndUpdate` dodatkowo nadpisuje nazwę, pełną nazwę, REGON, formę
+     * prawną i adres Podstawowy (aktualizuje istniejący, gdy go nie ma - dodaje).
+     * NIP bierze z `taxId` w input, a gdy go nie ma - z kartoteki; kontrahent bez
+     * NIP-u = 422 `body.taxIdRequired`. `failOnInvalidTaxId` - nieprawidłowy NIP
+     * to 422 zamiast ostrzeżenia. Adres firmy jest wspólny dla kontrahentów z tym
+     * samym NIP-em - zmiana obejmie wszystkich (ostrzeżenie `registryAddressShared`).
+     *
+     * Adresy w input (`address`): od API 2.27.0 adres typu UNIKALNEGO (np. Podstawowy,
+     * korespondencyjny - `dictionaries()->addressTypes()`, `isUnique`), który kontrahent
+     * już ma, ZASTĘPUJE istniejący (pola nieprzesłane są czyszczone, także kraj);
+     * typy nieunikalne dalej się dokładają. Pojedynczy adres zmienisz
+     * {@see updateAddress()}, a jedynego Podstawowego nie usuniesz
+     * ({@see deleteAddress()} = 422 `address.primaryRequired`).
+     *
      * @param ContractorInput|array<string, mixed> $input
+     * @param WriteOptions|array<string, mixed>    $options `taxIdLookup`, `failOnInvalidTaxId` (API >= 2.27.0)
      */
-    public function update(int $id, ContractorInput|array $input): WriteResult
+    public function update(int $id, ContractorInput|array $input, WriteOptions|array $options = []): WriteResult
     {
         return WriteResult::fromResponse(
-            $this->client->put('v2/contractors/' . $id, self::payload($input)),
+            $this->client->put('v2/contractors/' . $id, self::payload($input) + self::payload($options)),
             'contractorId',
         );
     }
@@ -119,6 +140,11 @@ final readonly class Contractors extends Resource
      *
      * HTTP jest ZAWSZE 200 - wynik per item siedzi w {@see UpsertResult}
      * (`created|updated|failed`); sprawdzaj `hasFailures()`.
+     *
+     * Od API 2.27.0 item `updated` zachowuje się jak {@see update()}: z
+     * `taxIdLookup: validateAndUpdate` odświeża z GUS także adres Podstawowy (adres
+     * Podstawowy z itemu przegrywa z GUS), a adres typu unikalnego z itemu zastępuje
+     * istniejący zamiast dokładać drugi.
      *
      * @param list<ContractorInput|array<string, mixed>> $items
      * @param WriteOptions|array<string, mixed>          $options `duplicateCheck` obowiązuje
@@ -184,6 +210,10 @@ final readonly class Contractors extends Resource
 
     /**
      * `DELETE /v2/addresses/{id}` - usunięcie adresu.
+     *
+     * Jedynego adresu Podstawowego kontrahenta nie da się usunąć (od API 2.27.0):
+     * 422 `address.primaryRequired` (ValidationException). Popraw go przez
+     * {@see updateAddress()} albo najpierw dodaj inny adres Podstawowy.
      */
     public function deleteAddress(int $addressId): void
     {

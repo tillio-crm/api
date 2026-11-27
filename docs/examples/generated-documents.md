@@ -42,6 +42,32 @@ $client->generatedDocuments()->regenerate($document->id, new GeneratedDocumentIn
 ));
 ```
 
+## Bez duplikatów po zerwanym połączeniu (API >= 2.27.0)
+
+`externalId` to własny znacznik dokumentu i zarazem klucz idempotencji: ponowienie
+z tym samym znacznikiem oddaje już wygenerowany dokument zamiast drugiego, a gdy
+pierwsze żądanie jeszcze trwa, leci `DocumentGenerationInProgressException` (409).
+
+```php
+use TillioCrm\Api\Dto\GeneratedDocumentInput;
+use TillioCrm\Api\Exception\DocumentGenerationInProgressException;
+
+$input = new GeneratedDocumentInput(documentTypeId: 469, salesPipelineId: 3, externalId: 'seria-12:v1:umowa');
+try {
+    $result = $client->generatedDocuments()->create(12345, $input);
+    $result->replayed;   // true = dokument z wcześniejszego żądania (poza trybem proxy)
+} catch (DocumentGenerationInProgressException $e) {
+    sleep((int) ($e->retryAfterSeconds ?? 10));
+    $result = $client->generatedDocuments()->create(12345, $input);   // ten sam znacznik
+}
+
+// Znalezienie dokumentu po znaczniku; lista jest stronicowana (domyślnie 100 najnowszych).
+$mine = $client->generatedDocuments()->list(12345, ['externalId' => 'seria-12:v1:umowa']);
+foreach ($client->generatedDocuments()->iterate(12345, ['documentTypeId' => 469]) as $doc) {
+    $doc->externalId;
+}
+```
+
 ## Zakładanie typu dokumentu przez API (wymaga API >= 2.4.0)
 
 Typ powstaje jako szkic i przechodzi pełny cykl: `createType()` ->

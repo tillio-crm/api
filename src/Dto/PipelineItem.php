@@ -17,6 +17,12 @@ namespace TillioCrm\Api\Dto;
  * `get($id, include: ['contractor'])`). Bez tego parametru jest tu zawsze `null`,
  * a klucza `contractor` nie ma w `$raw` - po nim odróżnisz "nie pytano" od
  * "kontrahenta już nie ma w CRM" (`array_key_exists('contractor', $item->raw)`).
+ *
+ * `services` i `products` (API >= 2.27.0) - pozycje dopięte do szansy - przychodzą
+ * tak samo wyłącznie na życzenie: `include=services`, `include=products` (łączone
+ * z `contractor` po przecinku albo jako lista w `get()`). Bez parametru są `null`;
+ * pusta lista = szansa bez pozycji. Liczniki `servicesCount`/`productsCount`
+ * pochodzą z hurtowni CRM i mogą odstawać - prawdziwy stan to te listy.
  */
 final readonly class PipelineItem
 {
@@ -44,6 +50,10 @@ final readonly class PipelineItem
      * oraz notatki (ostatnia, liczniki wg rodzaju). CRM wylicza je w tle, więc mogą chwilę
      * odstawać od bieżącego stanu; null = brak danych albo starsza instancja.
      * @param int|null $acl ZNACZNIK PRYWATNOŚCI (inny mechanizm niż obiektowy ACL): 0/null = publiczna, >0 = prywatna dla użytkownika o tym id
+     * @param list<PipelineItemService>|null $services usługi dopięte do szansy, także przeniesione do usług
+     *                                                 kontrahenta - tylko przy `include=services` (od API 2.27.0)
+     * @param list<PipelineItemProduct>|null $products produkty dopięte do szansy, także przeniesione do
+     *                                                 zamówienia - tylko przy `include=products` (od API 2.27.0)
      */
     public function __construct(
         public int $id,
@@ -87,6 +97,8 @@ final readonly class PipelineItem
         public ?int $emailNotesCount = null,
         public ?int $meetingNotesCount = null,
         public ?int $acl = null,
+        public ?array $services = null,
+        public ?array $products = null,
     ) {
     }
 
@@ -137,6 +149,12 @@ final readonly class PipelineItem
             emailNotesCount: Cast::int($row['emailNotesCount'] ?? null),
             meetingNotesCount: Cast::int($row['meetingNotesCount'] ?? null),
             acl: Cast::int($row['acl'] ?? null),
+            services: is_array($row['services'] ?? null)
+                ? array_map(PipelineItemService::fromArray(...), Cast::rows($row['services']))
+                : null,
+            products: is_array($row['products'] ?? null)
+                ? array_map(PipelineItemProduct::fromArray(...), Cast::rows($row['products']))
+                : null,
         );
     }
 

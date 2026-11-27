@@ -13,6 +13,7 @@ use TillioCrm\Api\Dto\DocumentTypeInput;
 use TillioCrm\Api\Dto\GeneratedDocument;
 use TillioCrm\Api\Dto\GeneratedDocumentInput;
 use TillioCrm\Api\Dto\WriteResult;
+use TillioCrm\Api\Page;
 use TillioCrm\Api\Transport\FileUpload;
 
 /**
@@ -99,6 +100,8 @@ final readonly class GeneratedDocuments extends Resource
      * `POST /v2/document/numerations` - nowy schemat numeracji (API >= 2.24.0).
      * Wymagane `schema` z `[NR]`; id trafia potem do `numerationId` typu dokumentu.
      * Wymaga uprawnień administratora szablonów dokumentów. Usuwania przez API nie ma.
+     * Schemat, który już istnieje, to 422 `body.duplicateValue` na polu `schema`
+     * z id istniejącej numeracji w komunikacie (od API 2.26.1; wcześniej ogólny błąd zapisu).
      *
      * @param DocumentNumerationInput|array<string, mixed> $input
      */
@@ -112,7 +115,8 @@ final readonly class GeneratedDocuments extends Resource
     /**
      * `PUT /v2/document/numerations/{id}` - zmiana schematu numeracji (API >= 2.24.0).
      * Działa na KOLEJNE dokumenty - numery już wystawione się nie zmieniają.
-     * Brak schematu = 404 `documentNumeration.notFound`.
+     * Brak schematu = 404 `documentNumeration.notFound`; schemat zajęty przez inną
+     * numerację = 422 `body.duplicateValue` (od API 2.26.1).
      *
      * @param DocumentNumerationInput|array<string, mixed> $input
      */
@@ -201,10 +205,21 @@ final readonly class GeneratedDocuments extends Resource
 
     /**
      * `GET /v2/contractors/{contractorId}/documents` - dokumenty kontrahenta
-     * (lista bez stronicowania).
+     * jako lista (jedna strona).
      *
-     * Filtry (komplet wg kontraktu): `salesPipelineId` (dokumenty podpięte pod
-     * konkretną szansę sprzedaży).
+     *     // Mój dokument po zerwanym połączeniu - po znaczniku z generowania.
+     *     $docs = $client->generatedDocuments()->list(949533, ['externalId' => 'seria-12:v1:umowa']);
+     *
+     * Od API 2.27.0 lista jest STRONICOWANA: bez `page`/`limit` dostajesz pierwszą
+     * stronę - 100 najnowszych dokumentów (`limit` do 1000). Wcześniej API oddawało
+     * wszystkie. Metadane strony daje {@see listPage()}, pełny przebieg {@see iterate()}.
+     *
+     * Filtry (komplet wg kontraktu): `externalId`, `documentTypeId`, `salesPipelineId`
+     * (dokumenty podpięte pod szansę), `documentStatusId`, `creatorUserId`, `id`
+     * (filtry po id przyjmują listę), `createdAfter`/`createdBefore`, `sort`
+     * (`id`|`createdAt`) i `sortDir` (domyślnie `desc` - najnowsze pierwsze),
+     * `page`/`limit`. Wszystko poza `salesPipelineId` wymaga API >= 2.27.0 - starsza
+     * instancja nowe parametry ignoruje. Od 2.27.0 nieznany parametr = 400.
      *
      * @param array<string, mixed> $filters
      *
@@ -215,6 +230,42 @@ final readonly class GeneratedDocuments extends Resource
         return self::mapList(
             $this->client->get(sprintf('v2/contractors/%d/documents', $contractorId), $filters),
             GeneratedDocument::fromArray(...),
+        );
+    }
+
+    /**
+     * Strona listy dokumentów kontrahenta z metadanymi stronicowania (API >= 2.27.0).
+     * Filtry jak w {@see list()}.
+     *
+     * @param array<string, mixed> $filters
+     *
+     * @return Page<GeneratedDocument>
+     */
+    public function listPage(int $contractorId, array $filters = []): Page
+    {
+        return self::mapPage(
+            $this->client->get(sprintf('v2/contractors/%d/documents', $contractorId), $filters),
+            GeneratedDocument::fromArray(...),
+        );
+    }
+
+    /**
+     * Wszystkie dokumenty kontrahenta - generator po kolejnych stronach (API >= 2.27.0).
+     * Filtry jak w {@see list()}. Kolejność stabilna: `sort=id`, rosnąco (dokument
+     * wygenerowany w trakcie przebiegu ląduje na końcu, nic się nie przesuwa),
+     * chyba że podasz własne `sort` albo `sortDir`.
+     *
+     * @param array<string, mixed> $filters
+     *
+     * @return \Generator<int, GeneratedDocument>
+     */
+    public function iterate(int $contractorId, array $filters = [], int $pageSize = 1000): \Generator
+    {
+        return $this->iterateMapped(
+            sprintf('v2/contractors/%d/documents', $contractorId),
+            GeneratedDocument::fromArray(...),
+            $filters + ['sortDir' => 'asc'],
+            $pageSize,
         );
     }
 
@@ -233,6 +284,41 @@ final readonly class GeneratedDocuments extends Resource
      * Od API 2.14.0: typ ze `store=false` to 422 `document.typeNotStored` (CRM
      * wysyłałby plik do przeglądarki zamiast odpowiedzi), a `updatePipeline`
      * przy typie z szablonem HTML to 422 `document.updatePipelineUnsupported`.
+     *
+     * OCHRONA PRZED DUPLIKATEM - `externalId` (API >= 2.27.0). Generowanie jest
+     * synchroniczne i trwa kilkanaście sekund; połączenie (zwłaszcza przez proxy
+     * z limitem 30 s) potrafi się zerwać, zanim przyjdzie odpowiedź, choć dokument
+     * w CRM powstał. Z `externalId` ponowienie jest BEZPIECZNE:
+     *  - dokument z tym znacznikiem już jest = 201 z TYM SAMYM dokumentem
+     *    (`WriteResult::$replayed` = true, poza trybem proxy),
+     *  - generowanie z tym znacznikiem jeszcze trwa =
+     *    {@see \TillioCrm\Api\Exception\DocumentGenerationInProgressException}
+     *    (409, `retryAfterSeconds`) - odczekaj i ponów z tym samym znacznikiem,
+     *  - ten sam znacznik z innym typem, szablonem albo szansą = 422
+     *    `idempotency.keyReused` (ValidationException),
+     *  - API bez działającej ochrony (Redis) = 503 `document.idempotencyUnavailable`
+     *    (ServiceUnavailableException) - stan chwilowy, ponów później z tym samym znacznikiem.
+     * Powtórka po NIEUDANYM generowaniu (status 5) oddaje ten rekord błędu - świadome
+     * ponowienie wymaga NOWEGO znacznika. Bez `externalId` działa jak dotąd.
+     *
+     *     // Job: ponawiaj z tym samym znacznikiem, aż dostaniesz dokument.
+     *     $input = new GeneratedDocumentInput(documentTypeId: 469, salesPipelineId: 425, externalId: 'seria-12:v1:umowa');
+     *     for ($attempt = 1; ; $attempt++) {
+     *         try {
+     *             $result = $client->generatedDocuments()->create(949533, $input);
+     *             break; // $result->id - nowy albo wcześniej wygenerowany dokument
+     *         } catch (DocumentGenerationInProgressException $e) {
+     *             sleep((int) ($e->retryAfterSeconds ?? 10));
+     *         } catch (ServerException|TransportException $e) {
+     *             // np. 502 z proxy po zerwanym połączeniu - dokument mógł powstać
+     *             if ($attempt >= 10) { throw $e; }
+     *             sleep(10);
+     *         }
+     *     }
+     *
+     * Domyślna polityka retry klienta się nie zmienia: 5xx i błędy transportu są
+     * ponawiane automatycznie także dla tego POST - z `externalId` to bezpieczne,
+     * bez niego ponowienie może wygenerować drugi dokument.
      *
      * @param GeneratedDocumentInput|array<string, mixed> $input
      */

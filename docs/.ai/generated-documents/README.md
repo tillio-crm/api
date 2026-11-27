@@ -27,6 +27,7 @@ Named arguments, `null` = nie wysylaj pola. Wszystkie pola:
 | `salesPipelineId` | `int` | Powiazana szansa sprzedazy. Z `pipelineItems()->list([...])`. |
 | `fillFromPipeline` | `bool` | Uzupelnij dane z powiazanej szansy (wymaga `salesPipelineId`). |
 | `updatePipeline` | `bool` | Zapisz wartosc dokumentu w powiazanej szansie. Nie dziala dla typu z szablonem HTML (`requiresTemplate`) - 422 `document.updatePipelineUnsupported` (API >= 2.14.0; wczesniej CRM kasowal pozycje szansy). |
+| `externalId` | `string` | Wlasny znacznik dokumentu (API >= 2.27.0; 1-32 znaki: litery, cyfry, `.`, `_`, `:`, `-`). Zarazem klucz idempotencji w obrebie kontrahenta: ponowienie z tym samym znacznikiem oddaje juz wygenerowany dokument. Tylko `create()`, nie `regenerate()`. |
 
 Pola odczytu warte uwagi:
 
@@ -34,7 +35,8 @@ Pola odczytu warte uwagi:
 `typeName`, `templateId`, `documentStatusId`/`statusName`, `number`, `value`
 (wartosc, string), `currency`, **`downloadUrl`** (podpisany link do pliku,
 TTL ~1 min, SWIEZY po `get()`), `publishUrl`/`publishValidTo` (publiczny adres
-opublikowanego dokumentu), `error` (szczegoly nieudanego generowania; null = OK).
+opublikowanego dokumentu), `error` (szczegoly nieudanego generowania jako mapa;
+null = OK), `externalId` (znacznik z generowania, API >= 2.27.0).
 
 `DocumentType` (`src/Dto/DocumentType.php`): `id`, `name`, `description`,
 `categoryId`/`categoryName`, `requiresTemplate` (czy trzeba `templateId`),
@@ -55,7 +57,12 @@ kartoteke.
   `contractorId` jest WYMAGANE (API prefiluje formularz). Zwraca surowa mape
   (ksztalt zalezy od typu).
 - `list(contractorId, filters)` (`GET /v2/contractors/{id}/documents`) -
-  dokumenty kontrahenta (lista bez stronicowania).
+  dokumenty kontrahenta, jedna strona. Od API 2.27.0 lista jest stronicowana:
+  bez `page`/`limit` dostajesz 100 najnowszych. Filtry: `externalId`,
+  `documentTypeId`, `salesPipelineId`, `documentStatusId`, `creatorUserId`, `id`,
+  `createdAfter`/`createdBefore`, `sort`/`sortDir`, `page`/`limit`.
+  `listPage()` - ta sama strona z metadanymi (`Page`), `iterate()` - wszystkie
+  strony (generator).
 - `get(id)` (`GET /v2/documents/{id}`) - pojedynczy dokument ze SWIEZYM
   `downloadUrl`.
 - `create(contractorId, GeneratedDocumentInput)`
@@ -85,6 +92,8 @@ Konsekwencje dla Ciebie:
 | "zapisz wartosc w szansie" | `updatePipeline: true` | z tekstu |
 | "pobierz PDF" | `downloadUrl` | `get($id)->downloadUrl` (swiezy, TTL ~1 min) |
 | "wygeneruj jeszcze raz" | `regenerate($id, ...)` | id istniejacego dokumentu |
+| "wygeneruj, ale bez duplikatu przy ponowieniu" | `externalId` | wlasny identyfikator serii/dokumentu integracji |
+| "znajdz dokument, ktory wygenerowala integracja" | filtr `externalId` | `list($contractorId, ['externalId' => ...])` |
 
 ## Scenariusz flagowy: oferta z szablonu dla kontrahenta
 
@@ -195,11 +204,49 @@ $client->generatedDocuments()->create($contractorId, new GeneratedDocumentInput(
 ### Lista dokumentow kontrahenta
 
 ```php
-// Wszystkie dokumenty kartoteki (lista bez stronicowania). Filtr salesPipelineId
+// Jedna strona (od API 2.27.0 domyslnie 100 najnowszych). Filtr salesPipelineId
 // zawezi do dokumentow jednej szansy.
 $docs = $client->generatedDocuments()->list($contractorId);            // list<GeneratedDocument>
 $forPipeline = $client->generatedDocuments()->list($contractorId, ['salesPipelineId' => $pipelineId]);
+
+// Strona z metadanymi i pelny przebieg (API >= 2.27.0).
+$page = $client->generatedDocuments()->listPage($contractorId, ['documentTypeId' => 469, 'limit' => 50]);
+$page->total;
+foreach ($client->generatedDocuments()->iterate($contractorId) as $doc) { /* wszystkie */ }
 ```
+
+### Generowanie w jobie odporne na zerwane polaczenie (API >= 2.27.0)
+
+Generowanie trwa kilkanascie sekund; przez proxy (limit 30 s) odpowiedz potrafi
+sie zgubic, choc dokument w CRM powstal. Z `externalId` ponowienie jest bezpieczne:
+powtorka oddaje ten sam dokument, a gdy pierwsze zadanie jeszcze trwa - 409.
+
+```php
+use TillioCrm\Api\Dto\GeneratedDocumentInput;
+use TillioCrm\Api\Exception\DocumentGenerationInProgressException;
+use TillioCrm\Api\Exception\ServerException;
+use TillioCrm\Api\Exception\TransportException;
+
+$input = new GeneratedDocumentInput(
+    documentTypeId: $typeId,
+    salesPipelineId: $pipelineId,
+    externalId: 'seria-12:v1:umowa',   // staly dla TEGO dokumentu w serii
+);
+for ($attempt = 1; ; $attempt++) {
+    try {
+        $result = $client->generatedDocuments()->create($contractorId, $input);
+        break;   // $result->id - nowy albo wczesniej wygenerowany ($result->replayed poza proxy)
+    } catch (DocumentGenerationInProgressException $e) {
+        sleep((int) ($e->retryAfterSeconds ?? 10));   // pierwsze zadanie jeszcze renderuje
+    } catch (ServerException|TransportException $e) {
+        if ($attempt >= 10) { throw $e; }             // np. 502 z proxy - dokument mogl powstac
+        sleep(10);
+    }
+}
+```
+
+Ten sam znacznik z innym typem, szablonem albo szansa = 422 `idempotency.keyReused`;
+503 `document.idempotencyUnavailable` = ochrona chwilowo niedostepna, ponow pozniej.
 
 ### Pelny cykl typow dokumentow (API >= 2.4.0)
 
@@ -259,6 +306,12 @@ $numeration = $client->generatedDocuments()->createNumeration(new DocumentNumera
 - **`downloadUrl` ma TTL ~1 minuta i jest SWIEZY dopiero po `get()`.** Odczytaj
   `get($id)` tuz przed uzyciem linku; jesli wygasl - odczytaj ponownie. Nie
   cache'uj tego linku.
+- **Ponowienie `create()` bez `externalId` moze zrobic drugi dokument.** Klient
+  sam ponawia POST po 5xx i bledach transportu; przy generowaniu w jobie zawsze
+  podawaj `externalId` (API >= 2.27.0). Powtorka po NIEUDANYM generowaniu
+  (status 5) oddaje ten rekord bledu - swiadome ponowienie wymaga nowego znacznika.
+- **Lista jest stronicowana od API 2.27.0.** `list()` bez `limit` to tylko 100
+  najnowszych dokumentow; wszystkie daje `iterate()`. Nieznany parametr listy = 400.
 - **Sprawdz `error` po generowaniu.** `GeneratedDocument::$error` niepuste
   oznacza nieudane generowanie mimo utworzenia rekordu - pokaz powod, nie
   podawaj linku do niedokonczonego pliku.

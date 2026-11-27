@@ -23,14 +23,19 @@ final readonly class PipelineItems extends Resource
      *     // Paczka znanych szans z kontrahentami - jedno zapytanie zamiast GET na każdą.
      *     $page = $client->pipelineItems()->list(['id' => [6, 7, 9], 'include' => 'contractor']);
      *
+     *     // Szanse z dopiętymi usługami i produktami (API >= 2.27.0).
+     *     $page = $client->pipelineItems()->list(['contractorId' => 12, 'include' => 'services,products']);
+     *
      * Filtry (komplet wg kontraktu): `contractorId`, `contactId` (szanse
      * z tym kontaktem przypiętym), `pipelineStageId`,
      * `pipelineStatusId` (etapy i statusy z lejków: `dictionaries()->pipelineFunnels()`),
      * `pipelineFunnelId` (lejek), `ownerUserId`, `name`, `id`, `creatorUserId`,
      * `closerUserId`, `currency`, `probability`, `note`, `externalId`, `leadId`,
      * `updatedAfter`/`updatedBefore`, `createdAfter`/`createdBefore`,
-     * `customField[klucz]`, `include=contractor` (kontrahent szansy osadzony
-     * w `PipelineItem::$contractor`, dla całej strony jednym zapytaniem),
+     * `customField[klucz]`, `include` (CSV albo lista): `contractor` - kontrahent
+     * szansy osadzony w `PipelineItem::$contractor`; `services`, `products` - pozycje
+     * dopięte do szansy w `PipelineItem::$services` i `$products` (API >= 2.27.0);
+     * każde dla całej strony jednym zapytaniem,
      * `sort`/`sortDir`, `page`/`limit`.
      *
      * Filtry po liczbie całkowitej (`id`, `contractorId`, `leadId`, `ownerUserId`,
@@ -39,8 +44,9 @@ final readonly class PipelineItems extends Resource
      * (CRM kasuje szanse bez śladu, a szansa ze statusem "Usunięta" też znika
      * z listy) - to jedyny sposób na wykrycie usunięcia.
      *
-     * `contactId` wymaga API >= 2.15.0, `pipelineFunnelId`, `include` i listy
-     * wartości - API >= 2.17.0. Starsza instancja odrzuci nieznany parametr albo
+     * `contactId` wymaga API >= 2.15.0, `pipelineFunnelId`, `include=contractor`
+     * i listy wartości - API >= 2.17.0, `include=services,products` - API >= 2.27.0.
+     * Starsza instancja odrzuci nieznany parametr albo
      * listę błędem 400.
      *
      * @param array<string, mixed> $filters
@@ -54,8 +60,8 @@ final readonly class PipelineItems extends Resource
 
     /**
      * Pełny przebieg wszystkich stron (generator, wymuszone `sort=id`). Filtry
-     * jak w {@see list()}, także `include=contractor` - kontrahenci dociągani
-     * są wtedy jednym zapytaniem na stronę.
+     * jak w {@see list()}, także `include` (`contractor`, `services`, `products`) -
+     * dane powiązane dociągane są wtedy jednym zapytaniem na stronę.
      *
      * @param array<string, mixed> $filters
      *
@@ -69,11 +75,16 @@ final readonly class PipelineItems extends Resource
     /**
      * `GET /v2/pipeline/items/{id}` - pojedyncza szansa.
      *
-     *     $item = $client->pipelineItems()->get(6, include: ['contractor']);
+     *     $item = $client->pipelineItems()->get(6, include: ['contractor', 'services']);
      *     $item->contractor?->taxId;
+     *     foreach ($item->services ?? [] as $service) {
+     *         $service->catalogName; $service->agreementMonths; $service->customField;
+     *     }
      *
-     * @param list<string> $include dane powiązane (API >= 2.17.0): `contractor` -
-     *                              kontrahent szansy w `PipelineItem::$contractor`.
+     * @param list<string> $include dane powiązane: `contractor` (API >= 2.17.0) -
+     *                              kontrahent szansy w `PipelineItem::$contractor`;
+     *                              `services`, `products` (API >= 2.27.0) - pozycje
+     *                              w `PipelineItem::$services` i `$products`.
      *                              Pusta lista = bez parametru (jak dotąd); nieznana
      *                              wartość albo starsza instancja = 400
      */

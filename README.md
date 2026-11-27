@@ -90,8 +90,12 @@ jednorazowe hasła) są zneutralizowane w kodzie, zanim żądanie w ogóle wyjdz
   (`updateModule()`), zapis numeracji dokumentów (`createNumeration()`), pola
   wymagane etapu lejka (`requiredFields`), proces leadowy bez statusów szablonu
   (`templateStatuses`), odczyt i włączanie automatyzacji (`automations()`) od
-  **2.24.0**, pulpity (`dashboards()`) od **2.25.0** oraz zakładanie i edycja
-  automatyzacji z warunkami i akcjami od **2.26.0**. Wywołanie
+  **2.24.0**, pulpity (`dashboards()`) od **2.25.0**, zakładanie i edycja
+  automatyzacji z warunkami i akcjami od **2.26.0** oraz usługi i produkty szansy
+  (`include=services,products`), znacznik i ochrona przed duplikatem przy
+  generowaniu dokumentu (`GeneratedDocumentInput::$externalId`), stronicowana lista
+  dokumentów (`generatedDocuments()->listPage()`, `iterate()`) i odświeżenie
+  kontrahenta z GUS (`contractors()->update()` z `taxIdLookup`) od **2.27.0**. Wywołanie
   funkcji, której CRM instalacji jeszcze nie ma, kończy się `FeatureNotSupportedException`
   (501); trasy spoza wersji API - błędem 404, a nieznany na starszej instancji
   parametr zapytania - błędem 400.
@@ -323,9 +327,10 @@ API zawsze zwraca prawdziwy status HTTP i typowany kontrakt błędu
 | `TenantBlockedException` (403) | instancja zablokowana | zgłoś operatorowi |
 | `NotFoundException` (404) | nie ma rekordu o tym id | mapowanie id nieaktualne |
 | `UserLimitReachedException` (409) | brak wolnej licencji na konto | stan biznesowy - nie ponawiaj |
+| `DocumentGenerationInProgressException` (409) | dokument z tym samym `externalId` jeszcze się generuje (API >= 2.27.0) | odczekaj `retryAfterSeconds` i ponów z tym samym `externalId` |
 | `RateLimitException` (429) | limit po stronie API | SDK ponawia sam; niesie `retryAfterSeconds` |
 | `MaintenanceException` (503) | przerwa serwisowa | wróć przy następnym harmonogramie |
-| `ServiceUnavailableException` (503) | funkcja niedostępna w tej instancji (np. brak modułu kalendarza) | włącz moduł w CRM - retry nic nie da |
+| `ServiceUnavailableException` (503) | funkcja niedostępna w tej instancji (np. brak modułu kalendarza) | włącz moduł w CRM - retry nic nie da; wyjątek: `document.idempotencyUnavailable` przy generowaniu z `externalId` to stan chwilowy - ponów później |
 | `FeatureNotSupportedException` (501) | trasa istnieje, ale CRM tej instalacji jest za stary na tę funkcję | zaktualizuj CRM - retry nic nie da |
 | `ServerException` (5xx) | awaria API/CRM | SDK ponawia sam |
 | `ProxyAccessDeniedException` | platforma nie zezwala apce na tę operację | popraw manifest apki, nie klucz |

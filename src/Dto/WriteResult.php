@@ -37,6 +37,11 @@ final readonly class WriteResult
      * @param array<string, mixed> $data      zapisany (albo znaleziony) rekord
      * @param array<string, mixed> $ids       `info.ids` - wszystkie id dotknięte zapisem
      * @param array<string, mixed> $warnings  `info.warnings` - ciche korekty i pominięte warunki
+     * @param bool                 $replayed  odpowiedź jest POWTÓRKĄ wcześniejszego zapisu z tym samym
+     *                                        kluczem idempotencji (nagłówek `Idempotent-Replayed: true`,
+     *                                        od API 2.27.0 przy generowaniu dokumentu z `externalId`):
+     *                                        rekord powstał przy poprzednim żądaniu, to nie jest drugi.
+     *                                        W trybie proxy nagłówek nie dociera - wtedy zawsze false
      */
     public function __construct(
         public int $status,
@@ -46,6 +51,7 @@ final readonly class WriteResult
         public array $data,
         public array $ids = [],
         public array $warnings = [],
+        public bool $replayed = false,
     ) {
     }
 
@@ -71,6 +77,7 @@ final readonly class WriteResult
             data: $data,
             ids: $ids,
             warnings: Cast::map($info['warnings'] ?? null),
+            replayed: strtolower(trim((string) $response->header('Idempotent-Replayed'))) === 'true',
         );
     }
 

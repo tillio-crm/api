@@ -72,6 +72,26 @@ Bez `include` pola `contractor` nie ma w odpowiedzi, a `$item->contractor` jest
 `null` - "nie pytano" od "kontrahenta nie ma" odróżnisz po
 `array_key_exists('contractor', $item->raw)`.
 
+## Usługi i produkty szansy (API >= 2.27.0)
+
+```php
+$item = $client->pipelineItems()->get(6, include: ['services', 'products']);
+foreach ($item->services ?? [] as $service) {
+    $service->catalogId;         // pozycja katalogu usług
+    $service->payValue;          // "500.00"
+    $service->billingPeriodId;   // słownik dictionaries()->serviceBillingPeriods()
+    $service->agreementMonths;   // czas trwania umowy
+    $service->customField;       // pola niestandardowe wpisane przy tej usłudze
+    $service->transferred;       // true = przeniesiona do usług kontrahenta ($service->serviceId)
+}
+foreach ($item->products ?? [] as $product) {
+    $product->productId; $product->quantity; $product->price; $product->orderId;
+}
+
+// Na liście - jedno zapytanie na stronę na każde include.
+$page = $client->pipelineItems()->list(['contractorId' => 12, 'include' => 'services,products']);
+```
+
 ## Wykrywanie usuniętych szans (API >= 2.17.0)
 
 CRM kasuje szanse bez śladu, więc usunięcie widać tylko jako brak rekordu. Filtry

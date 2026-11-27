@@ -45,6 +45,8 @@ Odczyt (`PipelineItem`, `src/Dto/PipelineItem.php`) niesie pola, których
 | `pipelineFunnelId` | ?int | lejek szansy (API >= 2.17.0) - wynika z etapu i zmienia się razem z nim (`changeStage()`); też filtr listy. Nie trzeba go już wyliczać z `pipelineFunnels()` |
 | `url` | ?string | link "otwórz w CRM" do karty szansy (API >= 2.17.0) - do powiadomień dla ludzi; nie sklejaj adresu sam |
 | `contractor` | ?Contractor | kontrahent szansy (nazwa, NIP, telefon, e-mail, domena, `customField`), WYŁĄCZNIE przy `include=contractor` (API >= 2.17.0); bez tego parametru zawsze `null` |
+| `services` | ?list<PipelineItemService> | usługi dopięte do szansy (pozycja katalogu `catalogId`/`catalogName`, `payValue`, `currency`, `billingPeriodId`, `agreementMonths`, pola niestandardowe pozycji w `customField`; przeniesione do usług kontrahenta z `transferred` i `serviceId`), WYŁĄCZNIE przy `include=services` (API >= 2.27.0) |
+| `products` | ?list<PipelineItemProduct> | produkty dopięte do szansy (`productId`, `name`, `sku`, `measure`, `quantity`, `price`, `currency`; przeniesione do zamówienia z `transferred` i `orderId`), WYŁĄCZNIE przy `include=products` (API >= 2.27.0) |
 | `updatedAt` | ?string | znacznik ostatniej zmiany |
 | `lastActivityAt` | ?string | ostatnia aktywność na szansie (API >= 2.22.0) |
 | `lastDoneTaskAt`, `nextTaskAt`, `tasksCount`, `tasksDoneCount`, `tasksUndoneCount`, `servicesCount`, `servicesTotal`, `productsCount`, `productsTotal`, `lastNoteAt`, `notesCount`, `phoneNotesCount`, `emailNotesCount`, `meetingNotesCount` | ?string / ?int | zadania, usługi i produkty (liczba i suma - kwoty jako string dziesiętny) oraz notatki szansy (API >= 2.23.0). CRM wylicza je w tle (hurtownia danych), więc mogą chwilę odstawać od bieżącego stanu; `null` = brak danych albo instancja < 2.23.0 |
@@ -180,7 +182,8 @@ z tą osobą przypiętą, API >= 2.15.0), `pipelineStageId`, `pipelineStatusId`,
 `pipelineFunnelId` (lejek, API >= 2.17.0), `ownerUserId`, `name`, `id`,
 `creatorUserId`, `closerUserId`, `currency`, `probability`, `note`, `externalId`,
 `leadId`, `updatedAfter`/`updatedBefore`, `createdAfter`/`createdBefore`,
-`customField[klucz]`, `include=contractor` (API >= 2.17.0), `sort`/`sortDir`,
+`customField[klucz]`, `include` (`contractor` od API 2.17.0, `services`
+i `products` od API 2.27.0; CSV albo lista), `sort`/`sortDir`,
 `page`/`limit`. Filtry po liczbie całkowitej przyjmują od API 2.17.0 listę do 100
 wartości (`['ownerUserId' => [7, 8]]`). Do pełnego przebiegu wszystkich stron
 użyj `iterate()` (wymusza `sort=id` - patrz [queries](../queries/README.md)).
@@ -198,6 +201,29 @@ foreach ($client->pipelineItems()->iterate(['pipelineFunnelId' => 2, 'include' =
 // Jedna szansa z kontrahentem.
 $item = $client->pipelineItems()->get(7, include: ['contractor']);
 ```
+
+### Usługi i produkty dopięte do szansy (API >= 2.27.0)
+
+```php
+// include=services,products - pozycje szansy, dla całej strony jednym zapytaniem.
+$item = $client->pipelineItems()->get(425, include: ['services', 'products']);
+foreach ($item->services ?? [] as $service) {
+    // Pozycja katalogu decyduje np. o tym, które dokumenty dołączyć do umowy.
+    echo "{$service->catalogName}: {$service->payValue} {$service->currency}, "
+        . "okres {$service->billingPeriodId}, umowa {$service->agreementMonths} mies.\n";
+    $service->customField;      // parametry wpisane przy tej usłudze na szansie
+    if ($service->transferred) {
+        $service->serviceId;    // usługa kontrahenta, do której pozycja przeszła
+    }
+}
+foreach ($item->products ?? [] as $product) {
+    echo "{$product->name} ({$product->sku}) x {$product->quantity} {$product->measure} po {$product->price}\n";
+}
+```
+
+`payPercent` to wartość płatności procentowej (okres rozliczeniowy „Procentowo”),
+NIE rabat. Ilości, rabatu i stawki VAT pozycji usługi CRM nie prowadzi - jeśli
+firma ich potrzebuje, trzyma je w polach niestandardowych usług (`customField`).
 
 ### Czy znane szanse jeszcze istnieją (API >= 2.17.0)
 
@@ -349,6 +375,11 @@ Wszystkie znaczą id pozycji lejka, czyli `PipelineItem->id`.
 - **`contractor` tylko z `include=contractor`.** Bez tego parametru pole jest
   zawsze `null` - nie wnioskuj z tego, że szansa nie ma kontrahenta. Starsza
   instancja (< 2.17.0) odrzuci `include` błędem 400.
+- **`services`/`products` tylko z `include` (API >= 2.27.0).** Bez parametru są
+  `null` (nie pytano), pusta lista = szansa bez pozycji. Liczniki `servicesCount`/
+  `productsCount` z hurtowni CRM bywają nieaktualne - przy decyzjach (np. które
+  dokumenty dołączyć) bierz listy, nie liczniki. Pozycje przeniesione
+  (`transferred`) też są na liście.
 - **Notatka pod szansą: bez `pipelineItemId` w `NoteInput`.** Szansę wskazuje
   ścieżka `createNote($id, ...)`, a pole w body to 422. `contactIds` i `serviceId`
   muszą należeć do kontrahenta szansy; usunięta szansa to `NotFoundException`.

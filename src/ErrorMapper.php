@@ -7,6 +7,7 @@ namespace TillioCrm\Api;
 use TillioCrm\Api\Exception\AccessDeniedException;
 use TillioCrm\Api\Exception\ApiException;
 use TillioCrm\Api\Exception\AuthenticationException;
+use TillioCrm\Api\Exception\DocumentGenerationInProgressException;
 use TillioCrm\Api\Exception\ExternalIdAlreadyUsedException;
 use TillioCrm\Api\Exception\FeatureNotSupportedException;
 use TillioCrm\Api\Exception\FieldUnavailableException;
@@ -106,6 +107,21 @@ final class ErrorMapper
         // inne 409 nie awansowały przypadkiem do "skończyły się licencje".
         if ($status === 409 && $errorCode === UserLimitReachedException::ERROR_CODE) {
             return new UserLimitReachedException($status, $errorCode, $message, $errors, $body, $response->body);
+        }
+
+        // 409 `document.generationInProgress` (API >= 2.27.0): generowanie z tym samym
+        // `externalId` jeszcze trwa. Też stan, nie błąd - z `Retry-After`, po którym
+        // ponowienie z tym samym znacznikiem odda gotowy dokument.
+        if ($status === 409 && $errorCode === DocumentGenerationInProgressException::ERROR_CODE) {
+            return new DocumentGenerationInProgressException(
+                $status,
+                $errorCode,
+                $message,
+                self::retryAfter($response),
+                $errors,
+                $body,
+                $response->body,
+            );
         }
 
         if ($status === 429) {
