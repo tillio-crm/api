@@ -5,6 +5,19 @@ z perspektywy konsumenta SDK; wpisy grupowane per wydanie (przy 0.1.0 wszystko
 jest nowe, od kolejnych wydań sekcje Dodane/Zmienione/Naprawione).
 Wersjonowanie: semver (przed 1.0.0 zmiany łamiące = minor).
 
+## [0.12.1] - 2026-11-28
+
+Porządki w dokumentacji, bez zmian w kodzie SDK.
+
+### Zmienione
+- README: nowa sekcja „Skąd wziąć dane połączenia” (Ustawienia > Moduły > API),
+  wymagania skrócone do trzech punktów, a lista funkcji per wersja API przeniesiona
+  do czytelnej tabeli „Funkcje a wersja API” z opisem, co dzieje się na starszej
+  instancji i jak sprawdzić wersję przed wywołaniem.
+- README: w sekcji „Wsparcie” adres pomoc@tillio.pl i co dołączyć do zgłoszenia.
+- SDK sprawdzone testami e2e na żywym API 2.27.0 (trzy instancje, odczyt i zapis)
+  oraz na produkcji (odczyt).
+
 ## [0.12.0] - 2026-11-27
 
 Dostosowanie do kontraktu API 2.26.1 - 2.27.0: usługi i produkty szansy, ochrona
@@ -689,7 +702,8 @@ Pierwsze wydanie. Wymaga Tillio API v2 w wersji **co najmniej 2.0.4**
 - Selfcheck z raportem (HTTP 500 z raportem dryfu to wynik, nie awaria),
   `health()`, `whoami()`, `openapi()`, `modules()`.
 
-[Unreleased]: https://github.com/tillio-crm/api/compare/0.12.0...HEAD
+[Unreleased]: https://github.com/tillio-crm/api/compare/0.12.1...HEAD
+[0.12.1]: https://github.com/tillio-crm/api/compare/0.12.0...0.12.1
 [0.12.0]: https://github.com/tillio-crm/api/compare/0.11.0...0.12.0
 [0.11.0]: https://github.com/tillio-crm/api/compare/0.10.0...0.11.0
 [0.10.0]: https://github.com/tillio-crm/api/compare/0.9.0...0.10.0

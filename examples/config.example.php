@@ -8,7 +8,7 @@ declare(strict_types=1);
 // i wskaz sciezke w zmiennej srodowiskowej TILLIO_EXAMPLES_CONFIG.
 //
 // Tryb bezposredni (wlasny klucz API tenanta). Klucz w formacie "nazwa:klucz"
-// to ten sam klucz co w API v1, wygenerowany w panelu Tillio.
+// znajdziesz w Tillio: Ustawienia > Moduly > API > Ustawienia > Klucze API.
 
 return [
     'apiKey'       => 'MojaIntegracja:sekret',

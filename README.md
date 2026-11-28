@@ -17,6 +17,7 @@ jednorazowe hasła) są zneutralizowane w kodzie, zanim żądanie w ogóle wyjdz
 - [Wymagania](#wymagania)
 - [Instalacja](#instalacja)
 - [Szybki start](#szybki-start)
+  - [Skąd wziąć dane połączenia](#skąd-wziąć-dane-połączenia)
   - [Tryb bezpośredni (klucz API)](#tryb-bezpośredni-klucz-api)
   - [Tryb proxy (aplikacje marketplace)](#tryb-proxy-aplikacje-marketplace)
 - [Zasoby](#zasoby)
@@ -29,6 +30,7 @@ jednorazowe hasła) są zneutralizowane w kodzie, zanim żądanie w ogóle wyjdz
 - [Konfiguracja - wszystkie klucze](#konfiguracja---wszystkie-klucze)
 - [Przykłady i integracja przez AI](#przykłady-i-integracja-przez-ai)
 - [Testy](#testy)
+- [Funkcje a wersja API](#funkcje-a-wersja-api)
 - [Wersjonowanie](#wersjonowanie)
 - [Troubleshooting](#troubleshooting)
 - [Wsparcie](#wsparcie)
@@ -40,65 +42,9 @@ jednorazowe hasła) są zneutralizowane w kodzie, zanim żądanie w ogóle wyjdz
 
 - PHP `^8.3`, rozszerzenia `ext-curl` i `ext-json` - **zero innych zależności**
 - Composer
-- Instancja Tillio z **API v2 w wersji co najmniej 2.0.4** - sprawdzisz ją bez
-  uwierzytelnienia: `GET /v2/health` zwraca pole `version` (w SDK:
-  `$client->health()['version']`). Starsze wydania 2.0.x zadziałają z drobnymi
-  różnicami opisanymi w PHPDoc (`ServiceCatalogItemInput`, flagi zgłoszeń);
-  wydań sprzed 2.0.0 SDK nie obsługuje wcale.
-- Część funkcji wymaga nowszej instancji - metody mają to zaznaczone w PHPDoc:
-  kalendarze od **2.2.0**, wydarzenia kalendarza od **2.3.0**, szablony
-  (maili, notatek, zadań), ich kategorie i pełny cykl typów dokumentów od
-  **2.4.0**, pliki pól niestandardowych typu FILE od **2.6.0**, komentarze
-  zadań i załączniki szablonów maili od **2.7.0**, kontakty przy notatkach,
-  zadaniach i wydarzeniach od **2.8.0**, połączenia telefoniczne, SMS i lookup
-  po numerze od **2.10.0**, integracja Tillio Calls od **2.11.0**, linki
-  "otwórz w CRM" (`Note::$url`, `Contact::$url`) i pełne rekordy w lookupie
-  po numerze od **2.12.0**, leady bez dubli (`WriteOptions` w `leads()->create()`,
-  `leads()->upsert()`), adresy e-mail leada w zapisie, notatka pod leadem
-  i szansa sprzedaży w odczycie zadania od **2.13.0**, zmiana statusu leada
-  (`leads()->changeStatus()`), etapu i statusu szansy
-  (`pipelineItems()->changeStage()`, `changeStatus()`), lookup po adresie e-mail
-  (`lookup()->email()`), kategorie i tagi leadów, kontakty przy szansie od
-  **2.15.0**, służbowe dane kontaktowe użytkownika (`jobTitle`, `contactPhone`,
-  `contactEmail`, `gender`) i jego aktywność (`users()->activity()`) od
-  **2.16.0**, filtry-listy id (`['id' => [12, 15, 18]]`), kontrahent przy szansie
-  jednym zapytaniem (`include=contractor`), lejek i link "otwórz w CRM" szansy
-  (`PipelineItem::$pipelineFunnelId`, `$url`) i leada (`Lead::$url`), notatka pod
-  szansą (`pipelineItems()->createNote()`), dopisywanie opcji selecta
-  (`customFields()->appendOptions()`) i przypisanie pola do wszystkich podtypów
-  (`assignedTo: 'all'`) od **2.17.0**, sentyment i transkrypcja rozmowy
-  (`PhoneCallInput::$sentiment`, `$transcription`) oraz tekst i sposób otwarcia
-  linku pola URL (`customFields()->updateLink()`) od **2.18.0**, zmiana waluty
-  zamówienia razem z pełnym stanem pozycji (`orders()->update()` z `currency`
-  i `products`, `OrderProductInput::$id`) od **2.19.0**, pola niestandardowe
-  zamówień (`OrderInput::$customField`, `customFields()->list('order')`) oraz
-  kolor i kolejność statusów zamówień (`color`, `order` w `createOrderStatus()`)
-  od **2.20.0**, tagi zadań (`Task::$taskTagIds`, `TaskInput::$taskTagIds`, filtr
-  `taskTagId`) od **2.21.0**, ostatnia aktywność szansy (`PipelineItem::$lastActivityAt`)
-  i ostrzeżenia przy wydarzeniu kalendarza (`CalendarEvent::$warnings`) od **2.22.0**,
-  odczyt i edycja użytkownika (`users()->get()`, `update()`, `roleIds`,
-  `departmentId`, hasło startowe tylko z `returnPassword`), etapy jednego lejka
-  (`dictionaries()->pipelineFunnelStages()`), zapis powodów wygranej i przegranej
-  (`createPipelineStatusChangeReason()`), odczyt szablonów zadań
-  (`tasks()->templates()`), pola z hurtowni CRM w kontrahencie, kontakcie, leadzie,
-  szansie i projekcie, `isSystem` w słownikach, `isActive` w zapisie procesów
-  i lejków, zmiana nazwy pola niestandardowego i jego opcji od **2.23.0**, cele
-  (`goals()`), zespół lidera (`SystemUser::$leaderOf`, `UserUpdateInput::$leaderOf`),
-  rodzaje wydarzeń kalendarza (`dictionaries()->calendarEventTypes()`), zadanie
-  w projekcie (`TaskInput::$projectId`), licencja w `whoami()`, filtry
-  `hasActiveOpportunities` kontrahentów i `email` leadów, włączanie modułów
-  (`updateModule()`), zapis numeracji dokumentów (`createNumeration()`), pola
-  wymagane etapu lejka (`requiredFields`), proces leadowy bez statusów szablonu
-  (`templateStatuses`), odczyt i włączanie automatyzacji (`automations()`) od
-  **2.24.0**, pulpity (`dashboards()`) od **2.25.0**, zakładanie i edycja
-  automatyzacji z warunkami i akcjami od **2.26.0** oraz usługi i produkty szansy
-  (`include=services,products`), znacznik i ochrona przed duplikatem przy
-  generowaniu dokumentu (`GeneratedDocumentInput::$externalId`), stronicowana lista
-  dokumentów (`generatedDocuments()->listPage()`, `iterate()`) i odświeżenie
-  kontrahenta z GUS (`contractors()->update()` z `taxIdLookup`) od **2.27.0**. Wywołanie
-  funkcji, której CRM instalacji jeszcze nie ma, kończy się `FeatureNotSupportedException`
-  (501); trasy spoza wersji API - błędem 404, a nieznany na starszej instancji
-  parametr zapytania - błędem 400.
+- Instancja Tillio z **API v2 w wersji co najmniej 2.0.4**. Wersję sprawdzisz bez
+  uwierzytelnienia: `$client->health()['version']` (albo `GET /v2/health`).
+  Część funkcji wymaga nowszego API - patrz [Funkcje a wersja API](#funkcje-a-wersja-api).
 
 ## Instalacja
 
@@ -108,20 +54,32 @@ composer require tillio-crm/api
 
 ## Szybki start
 
+### Skąd wziąć dane połączenia
+
+Wszystko jest w Tillio, w **Ustawienia > Moduły > API > Ustawienia**:
+
+- adres serwera API, domena instancji (`tenantDomain`) i identyfikator instancji (`tenantId`),
+- w zakładce **Klucze API** - klucz. Składa się z dwóch części, nazwy klucza i samego
+  klucza, które SDK przyjmuje sklejone dwukropkiem: `nazwa-klucza:klucz`.
+
+Brakuje czegoś w tym widoku albo masz dedykowany serwer - napisz na
+[pomoc@tillio.pl](mailto:pomoc@tillio.pl).
+
 ### Tryb bezpośredni (klucz API)
 
-Dla skryptów, integracji własnych i narzędzi wewnętrznych - masz klucz API
-tenanta (ten sam, co w API v1, format `nazwa:klucz`) i tożsamość instancji:
+Dla skryptów, integracji własnych i narzędzi wewnętrznych:
 
 ```php
 use TillioCrm\Api\TillioClient;
 
+$keyName = 'MojaIntegracja';   // nazwa klucza z Ustawienia > Moduły > API > Klucze API
+$key     = 'sekret';           // sam klucz
+
 $client = new TillioClient([
-    'apiKey'       => 'MojaIntegracja:sekret',       // format nazwa:klucz (jak w API v1)
+    'apiKey'       => $keyName . ':' . $key,
     'tenantDomain' => 'firma.tillio.app',            // nagłówek X-Tenant-Domain
     'tenantId'     => 'firma-abc123',                // nagłówek X-Tenant-Id
-    // 'server'       => 'https://s2.public.api.tillio.app',  // domyślny SaaS
-    // 'instanceName' => 'firma.tillio.app',         // TYLKO serwer wieloinstancyjny (np. dev) - patrz niżej
+    // 'server'    => 'https://s2.public.api.tillio.app',  // domyślny serwer SaaS
 ]);
 
 // najtańszy test konfiguracji:
@@ -156,11 +114,11 @@ Tryb wybiera konfiguracja: **dokładnie jeden** z `apiKey`/`accessToken` -
 brak lub oba naraz to `ConfigurationException` już w konstruktorze. Klasy
 zasobów są identyczne w obu trybach i nie wiedzą, którym działają.
 
-> **`whoami()` zwraca 401 mimo poprawnego klucza?** Jeśli łączysz się z adresem
-> hostującym wiele instancji CRM (typowo środowiska deweloperskie), podaj
-> `instanceName` - nazwę instancji (nagłówek `X-Instance-Name`). Bez niego
-> żądanie trafia na instancję DOMYŚLNĄ serwera, a klucz innej instancji nie
-> pasuje. Produkcyjny adres z jedną instancją per domena tego nie wymaga.
+> **`whoami()` zwraca 401 mimo poprawnego klucza?** Sprawdź, czy `tenantDomain`
+> i `tenantId` są przepisane dokładnie z widoku modułu API, a klucz ma obie części
+> sklejone dwukropkiem. Serwer z wieloma instancjami CRM wymaga dodatkowo
+> `instanceName` (patrz [konfiguracja](#konfiguracja---wszystkie-klucze)) - na
+> domyślnym serwerze SaaS nie jest potrzebny.
 
 ## Zasoby
 
@@ -187,7 +145,7 @@ Każdy zasób to jawna metoda fasady (IDE i analiza statyczna widzą typy):
 | `dictionaries()` | wszystkie słowniki, procesy, lejki | [docs/examples/dictionaries.md](docs/examples/dictionaries.md) |
 | `customFields()` | definicje pól niestandardowych + pliki pól FILE | [docs/examples/custom-fields.md](docs/examples/custom-fields.md) |
 | `dms()` | repozytorium plików kontrahenta | [docs/examples/dms.md](docs/examples/dms.md) |
-| `generatedDocuments()` | generator dokumentów | [docs/examples/generated-documents.md](docs/examples/generated-documents.md) |
+| `generatedDocuments()` | generator dokumentów, ochrona przed duplikatem i lista stronicowana (API >= 2.27.0) | [docs/examples/generated-documents.md](docs/examples/generated-documents.md) |
 | `mail()` | wysyłka maili, szablony, załączniki | [docs/examples/mail.md](docs/examples/mail.md) |
 | `wiki()` | baza wiedzy (bazy, kategorie, wpisy) | [docs/examples/wiki.md](docs/examples/wiki.md) |
 | `calendars()` | kalendarze + wydarzenia (API >= 2.2.0) | [docs/examples/calendars.md](docs/examples/calendars.md) |
@@ -474,11 +432,58 @@ wskazuje istniejącą metodę SDK; pełne porównanie 1:1 ze specyfikacją insta
 włączysz, pobierając `GET /v2/openapi.json` i ustawiając `TILLIO_OPENAPI_FILE`)
 oraz test przenośności (zero zależności spoza `TillioCrm\Api` w `src/`).
 
+## Funkcje a wersja API
+
+SDK obsługuje każdą instancję z API v2 od 2.0.4, ale część metod i pól ma sens
+dopiero na nowszym API. Każda taka metoda ma to zaznaczone w PHPDoc. Gdy wywołasz
+funkcję, której instancja jeszcze nie ma:
+
+- trasa nieznana starszemu API - `NotFoundException` (404),
+- parametr zapytania nieznany starszemu API (np. nowy filtr albo `include`) -
+  `ValidationException` (400),
+- trasa jest, ale CRM tej instalacji jest za stary na funkcję -
+  `FeatureNotSupportedException` (501).
+
+Funkcję warunkową najprościej odpalić po sprawdzeniu wersji:
+
+```php
+if (version_compare($client->health()['version'], '2.27.0', '>=')) {
+    $page = $client->pipelineItems()->list(['include' => 'services,products']);
+}
+```
+
+| API od | Co dochodzi |
+|---|---|
+| **2.27.0** | usługi i produkty szansy (`include=services,products`); własny znacznik dokumentu i ochrona przed duplikatem przy generowaniu (`GeneratedDocumentInput::$externalId`); stronicowana lista dokumentów (`generatedDocuments()->listPage()`, `iterate()`); odświeżenie kontrahenta z GUS (`contractors()->update()` z `taxIdLookup`) |
+| **2.26.0** | zakładanie i edycja automatyzacji z warunkami i akcjami |
+| **2.25.0** | pulpity i widgety (`dashboards()`) |
+| **2.24.0** | cele (`goals()`); zespół lidera (`SystemUser::$leaderOf`, `UserUpdateInput::$leaderOf`); rodzaje wydarzeń kalendarza (`dictionaries()->calendarEventTypes()`); zadanie w projekcie (`TaskInput::$projectId`); licencja w `whoami()`; filtry `hasActiveOpportunities` kontrahentów i `email` leadów; włączanie modułów (`updateModule()`); zapis numeracji dokumentów (`createNumeration()`); pola wymagane etapu lejka (`requiredFields`); proces leadowy bez statusów szablonu (`templateStatuses`); odczyt i włączanie automatyzacji (`automations()`) |
+| **2.23.0** | odczyt i edycja użytkownika (`users()->get()`, `update()`, `roleIds`, `departmentId`, hasło startowe tylko z `returnPassword`); etapy jednego lejka (`dictionaries()->pipelineFunnelStages()`); zapis powodów wygranej i przegranej (`createPipelineStatusChangeReason()`); szablony zadań (`tasks()->templates()`); pola z hurtowni CRM w kontrahencie, kontakcie, leadzie, szansie i projekcie; `isSystem` w słownikach; `isActive` w zapisie procesów i lejków; zmiana nazwy pola niestandardowego i jego opcji |
+| **2.22.0** | ostatnia aktywność szansy (`PipelineItem::$lastActivityAt`); ostrzeżenia przy wydarzeniu kalendarza (`CalendarEvent::$warnings`) |
+| **2.21.0** | tagi zadań (`Task::$taskTagIds`, `TaskInput::$taskTagIds`, filtr `taskTagId`) |
+| **2.20.0** | pola niestandardowe zamówień (`OrderInput::$customField`, `customFields()->list('order')`); kolor i kolejność statusów zamówień (`color`, `order` w `createOrderStatus()`) |
+| **2.19.0** | zmiana waluty zamówienia razem z pełnym stanem pozycji (`orders()->update()` z `currency` i `products`, `OrderProductInput::$id`) |
+| **2.18.0** | sentyment i transkrypcja rozmowy (`PhoneCallInput::$sentiment`, `$transcription`); tekst i sposób otwarcia linku pola URL (`customFields()->updateLink()`) |
+| **2.17.0** | filtry-listy id (`['id' => [12, 15, 18]]`); kontrahent przy szansie jednym zapytaniem (`include=contractor`); lejek i link „otwórz w CRM” szansy (`PipelineItem::$pipelineFunnelId`, `$url`) i leada (`Lead::$url`); notatka pod szansą (`pipelineItems()->createNote()`); dopisywanie opcji selecta (`customFields()->appendOptions()`); przypisanie pola do wszystkich podtypów (`assignedTo: 'all'`) |
+| **2.16.0** | służbowe dane kontaktowe użytkownika (`jobTitle`, `contactPhone`, `contactEmail`, `gender`); aktywność użytkownika (`users()->activity()`) |
+| **2.15.0** | zmiana statusu leada (`leads()->changeStatus()`), etapu i statusu szansy (`pipelineItems()->changeStage()`, `changeStatus()`); lookup po adresie e-mail (`lookup()->email()`); kategorie i tagi leadów; kontakty przy szansie |
+| **2.13.0** | leady bez dubli (`WriteOptions` w `leads()->create()`, `leads()->upsert()`); adresy e-mail leada w zapisie; notatka pod leadem; szansa sprzedaży w odczycie zadania |
+| **2.12.0** | linki „otwórz w CRM” (`Note::$url`, `Contact::$url`); pełne rekordy w lookupie po numerze |
+| **2.11.0** | integracja Tillio Calls (`integrations()`) |
+| **2.10.0** | połączenia telefoniczne (`phoneCalls()`), SMS (`textMessages()`), lookup po numerze (`lookup()`) |
+| **2.8.0** | kontakty przy notatkach, zadaniach i wydarzeniach |
+| **2.7.0** | komentarze zadań; załączniki szablonów maili |
+| **2.6.0** | pliki pól niestandardowych typu FILE |
+| **2.4.0** | szablony maili, notatek i zadań, ich kategorie; pełny cykl typów dokumentów |
+| **2.3.0** | wydarzenia kalendarza |
+| **2.2.0** | kalendarze (`calendars()`) |
+| **2.0.4** | minimalna wersja SDK; wydania 2.0.0 - 2.0.3 działają z drobnymi różnicami opisanymi w PHPDoc (`ServiceCatalogItemInput`, flagi zgłoszeń), wydań sprzed 2.0.0 SDK nie obsługuje |
+
 ## Wersjonowanie
 
-Semver, start `0.1.0`; przed `1.0.0` zmiany łamiące = minor. Historia:
-[CHANGELOG.md](CHANGELOG.md). Wersję instancji API sprawdzisz przez
-`$client->health()['version']`, a jej pełny kontrakt przez `$client->openapi()`.
+Semver; przed `1.0.0` zmiany łamiące = minor. Historia: [CHANGELOG.md](CHANGELOG.md).
+Wersję instancji API sprawdzisz przez `$client->health()['version']`, a jej pełny
+kontrakt przez `$client->openapi()`.
 
 ## Troubleshooting
 
@@ -520,7 +525,10 @@ rekordy między stronami. Zostaw domyślne `sort=id`.
 
 ## Wsparcie
 
-- Błędy i propozycje: [GitHub Issues](https://github.com/tillio-crm/api/issues)
+- Pytania o dostęp, klucze i działanie API: [pomoc@tillio.pl](mailto:pomoc@tillio.pl).
+  Dołącz wysłane żądanie (metoda, adres, body - **bez klucza API**) i pełną odpowiedź
+  serwera; z `$e->getMessage()` wyjątku SDK masz kod i komunikat błędu.
+- Błędy i propozycje do SDK: [GitHub Issues](https://github.com/tillio-crm/api/issues)
 - Podatności bezpieczeństwa: zgłaszaj prywatnie wg [SECURITY.md](SECURITY.md),
   nie przez publiczne issue
 

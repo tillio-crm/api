@@ -21,7 +21,7 @@ własny klucz API (bezpośredni), czy buduje aplikację marketplace (proxy).
 
 Potrzebujesz trzech rzeczy, wszystkie z panelu Tillio:
 
-- `apiKey` w formacie `nazwa:klucz` - te same klucze co w API v1
+- `apiKey` w formacie `nazwa:klucz` z Ustawienia > Moduły > API > Klucze API
   (nazwa integracji, dwukropek, sekret),
 - `tenantDomain` - domena instancji (np. `firma.tillio.app`),
 - `tenantId` - identyfikator instancji (nagłówek tenanta).
