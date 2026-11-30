@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace TillioCrm\Api;
 
 /**
- * KOMPLETNA mapa tras API v2 (276 tras, kontrakt 2.26.0) na metody SDK -
+ * KOMPLETNA mapa tras API v2 (278 tras, kontrakt 2.29.0) na metody SDK -
  * kręgosłup gwarancji
  * pokrycia 100% tras. Test `RouteCoverageTest` pilnuje, żeby każdy wpis
  * wskazywał istniejącą, publiczną metodę, a po pobraniu specyfikacji instancji
@@ -192,6 +192,8 @@ final class RouteMap
         'GET /v2/contractors/{contractorId}/documents' => self::R . 'GeneratedDocuments::list',
         'POST /v2/contractors/{contractorId}/documents' => self::R . 'GeneratedDocuments::create',
         'GET /v2/documents/{id}' => self::R . 'GeneratedDocuments::get',
+        'GET /v2/documents/{id}/docx' => self::R . 'GeneratedDocuments::docx',
+        'GET /v2/contractors/{contractorId}/documents/generation/{externalId}' => self::R . 'GeneratedDocuments::generationStatus',
         'POST /v2/documents/{id}/regenerate' => self::R . 'GeneratedDocuments::regenerate',
 
         // --- Poczta ----------------------------------------------------------------

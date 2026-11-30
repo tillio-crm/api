@@ -25,6 +25,10 @@ final readonly class GeneratedDocument
      *                                              do `['message' => ...]`)
      * @param array<string, mixed>      $raw        pełny rekord z API
      * @param string|null               $externalId znacznik klienta z generowania (od API 2.27.0)
+     * @param string|null               $docxUrl    adres końcówki wydającej dokument jako .docx (od API 2.29.0);
+     *                                              null = brak wersji .docx (typ z szablonem HTML, dokument
+     *                                              niewygenerowany). Plik pobierasz przez
+     *                                              `generatedDocuments()->downloadDocx($id)`
      */
     public function __construct(
         public int $id,
@@ -47,6 +51,7 @@ final readonly class GeneratedDocument
         public ?array $error,
         public array $raw = [],
         public ?string $externalId = null,
+        public ?string $docxUrl = null,
     ) {
     }
 
@@ -76,6 +81,7 @@ final readonly class GeneratedDocument
             error: self::error($row['error'] ?? null),
             raw: $row,
             externalId: Cast::string($row['externalId'] ?? null),
+            docxUrl: Cast::nonEmptyString($row['docxUrl'] ?? null),
         );
     }
 

@@ -23,6 +23,7 @@ jednorazowe hasła) są zneutralizowane w kodzie, zanim żądanie w ogóle wyjdz
 - [Zasoby](#zasoby)
 - [Odczyt: strony i pełne przebiegi](#odczyt-strony-i-pełne-przebiegi)
 - [Zapis: DTO, duplikaty, upsert](#zapis-dto-duplikaty-upsert)
+- [Praca w imieniu użytkownika](#praca-w-imieniu-użytkownika)
 - [Obsługa błędów](#obsługa-błędów)
 - [Retry i limity żądań](#retry-i-limity-żądań)
 - [Pliki: upload i pobieranie](#pliki-upload-i-pobieranie)
@@ -269,6 +270,46 @@ Kluczowe zachowania:
   `temporaryPassword` i celowo NIE ponawia żądania - szczegóły w
   [docs/examples/users.md](docs/examples/users.md).
 
+## Praca w imieniu użytkownika
+
+Aplikacja, do której logują się poszczególni użytkownicy Tillio, może poprosić API,
+żeby zachowało się wobec danej osoby tak jak Tillio (API >= 2.28.0). Klient bazowy
+zostaje jeden; `asUser()` zwraca jego kopię dla konkretnej osoby:
+
+```php
+$base = new TillioClient([...]);                    // raz, np. w kontenerze aplikacji
+
+$client = $base->asUser($loggedInTillioUserId);     // per żądanie Twojej aplikacji
+$page = $client->contractors()->list(['limit' => 50]);   // tylko kontrahenci, których ta osoba widzi
+$client->notes()->create(...);                      // ta osoba jest autorem notatki
+```
+
+- **Odczyt** (GET) zwraca tylko rekordy widoczne dla osoby w Tillio: własne, zespołu,
+  którym kieruje, i udostępnione jej uprawnieniami. Rekord niewidoczny to
+  `NotFoundException`, a `total` listy liczy tylko widoczne. Pola niestandardowe
+  zamknięte przed osobą znikają z `customField`.
+- **Zapis** wykonuje się jako ta osoba: jest autorem zmiany i obowiązują jej uprawnienia.
+- Osobno: `$base->readAs($id)` (tylko odczyt), `$base->writeAs($id)` (tylko zapis),
+  `$base->asUser($readAs, $writeAs)` - np. raport menedżera czyta oczami
+  podwładnego, a zapisuje jako menedżer.
+- Czy konkretna odpowiedź była filtrowana, mówi `$client->get(...)->readAsApplied()`.
+  Słowniki, użytkownicy, moduły i produkty nie mają czego filtrować - działają jak zwykle.
+- Trasy, których API jeszcze nie filtruje (kalendarze, pulpity, cele, automatyzacje,
+  poczta), odrzucają żądanie z użytkownikiem: `ValidationException` z kodem
+  `readAs.notSupported`. Wołaj je klientem bazowym.
+- Pozostałe kody: `header.userNotFound` (brak aktywnego użytkownika o tym id),
+  `readAs.moduleDenied` (`AccessDeniedException` - osoba nie ma w Tillio modułu encji).
+
+Kopie współdzielą limiter żądań z klientem bazowym (limit API jest per klucz).
+
+> **To ułatwienie, nie zabezpieczenie.** Posiadacz klucza może podać dowolne id. Klucz
+> trzymaj wyłącznie po stronie serwera, a id użytkownika bierz z własnego logowania
+> aplikacji - nigdy z danych, które użytkownik może podmienić.
+
+Działa tylko w **trybie bezpośrednim** (klucz API). W trybie proxy `asUser()` rzuca
+`ConfigurationException`: platforma nie przekazuje tych nagłówków do API, więc odczyt
+wróciłby niefiltrowany.
+
 ## Obsługa błędów
 
 API zawsze zwraca prawdziwy status HTTP i typowany kontrakt błędu
@@ -386,6 +427,7 @@ w ścieżce nie działa.
 | `apiKey` | bezpośredni | klucz `nazwa:klucz` tenanta |
 | `tenantDomain`, `tenantId` | bezpośredni | tożsamość instancji (nagłówki tenanta) |
 | `instanceName` | bezpośredni | nazwa instancji CRM na serwerze wieloinstancyjnym (nagłówek `X-Instance-Name`); pomijasz na produkcji z jedną instancją per adres |
+| `readAsUserId`, `writeAsUserId` | bezpośredni | id użytkownika Tillio dla odczytu i zapisu (API >= 2.28.0); zwykle ustawiane przez `asUser()` na kopii klienta, nie w konfiguracji |
 | `accessToken` | proxy | string albo `callable(): string`, rozwiązywane per żądanie |
 | `connector` | proxy | publiczny id połączenia CRM przy >1 |
 | `server` | oba | adres serwera (prod per tryb) |
@@ -427,7 +469,7 @@ vendor/bin/phpunit
 vendor/bin/phpstan analyse --memory-limit=1G
 ```
 
-Zestaw zawiera test kontraktowy (`RouteCoverageTest` - każda z 276 tras mapy
+Zestaw zawiera test kontraktowy (`RouteCoverageTest` - każda z 278 tras mapy
 wskazuje istniejącą metodę SDK; pełne porównanie 1:1 ze specyfikacją instancji
 włączysz, pobierając `GET /v2/openapi.json` i ustawiając `TILLIO_OPENAPI_FILE`)
 oraz test przenośności (zero zależności spoza `TillioCrm\Api` w `src/`).
@@ -454,6 +496,8 @@ if (version_compare($client->health()['version'], '2.27.0', '>=')) {
 
 | API od | Co dochodzi |
 |---|---|
+| **2.29.0** | dokument z generatora jako edytowalny .docx (`generatedDocuments()->downloadDocx()`, `waitForDocx()`, `GeneratedDocument::$docxUrl`); generowanie dokumentu bez czekania (`createAsync()`, `waitForGeneration()`, `generationStatus()`) |
+| **2.28.0** | praca w imieniu użytkownika: `asUser()`, `readAs()`, `writeAs()`, `ApiResponse::readAsApplied()`, `whoami()['readAsUserId']` |
 | **2.27.0** | usługi i produkty szansy (`include=services,products`); własny znacznik dokumentu i ochrona przed duplikatem przy generowaniu (`GeneratedDocumentInput::$externalId`); stronicowana lista dokumentów (`generatedDocuments()->listPage()`, `iterate()`); odświeżenie kontrahenta z GUS (`contractors()->update()` z `taxIdLookup`) |
 | **2.26.0** | zakładanie i edycja automatyzacji z warunkami i akcjami |
 | **2.25.0** | pulpity i widgety (`dashboards()`) |

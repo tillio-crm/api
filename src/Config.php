@@ -26,6 +26,10 @@ use TillioCrm\Api\Transport\TransportInterface;
  *    (nagłówek `X-Instance-Name`); pomijasz na produkcji z jedną instancją,
  *    tryb bezpośredni,
  *  - `accessToken` (string|callable), `connector` (string) - tryb proxy,
+ *  - `readAsUserId`, `writeAsUserId` (int) - praca w imieniu użytkownika Tillio
+ *    (nagłówki `X-Read-As-User-Id` / `X-Write-As-User-Id`, API >= 2.28.0); zwykle
+ *    ustawiane per użytkownik przez `TillioClient::asUser()`, nie w konfiguracji;
+ *    tylko tryb bezpośredni (proxy platformy tych nagłówków nie przekazuje),
  *  - `server` (string, domyślny zależny od trybu),
  *  - `timeout`, `connectTimeout` (sekundy),
  *  - `caFile` (ścieżka do CA bundle dla środowisk bez `curl.cainfo`),
@@ -66,6 +70,7 @@ final class Config
     private const array KNOWN_KEYS = [
         'apiKey', 'tenantDomain', 'tenantId', 'instanceName',
         'accessToken', 'connector',
+        'readAsUserId', 'writeAsUserId',
         'server', 'timeout', 'connectTimeout', 'caFile',
         'rateLimits', 'maxAttempts', 'retryBaseDelay', 'retryMaxDelay', 'maxRetryAfter',
         'transport', 'clock',
@@ -101,6 +106,20 @@ final class Config
 
     /** Tryb proxy: publiczny id połączenia CRM, gdy instalacja ma ich więcej niż jedno. */
     public readonly ?string $connector;
+
+    /**
+     * Id użytkownika Tillio, którego oczami klient CZYTA (nagłówek `X-Read-As-User-Id`,
+     * API >= 2.28.0): odpowiedzi GET zawierają tylko to, co ta osoba widzi w Tillio.
+     * Null = pełny odczyt klucza.
+     */
+    public readonly ?int $readAsUserId;
+
+    /**
+     * Id użytkownika Tillio, w którego imieniu klient ZAPISUJE (nagłówek
+     * `X-Write-As-User-Id`, API >= 2.28.0): ta osoba jest autorem zmian, a zapis
+     * przechodzi tylko przy jej uprawnieniach. Null = konto klucza API.
+     */
+    public readonly ?int $writeAsUserId;
 
     /** Adres serwera (bez końcowego `/`); domyślny zależy od trybu. */
     public readonly string $server;
@@ -146,6 +165,9 @@ final class Config
     /** Zegar wstrzykiwany w testach (null = zegar systemowy). */
     public readonly ?Clock $clock;
 
+    /** @var array<string, mixed> tablica, z której powstała konfiguracja - do {@see with()} */
+    private readonly array $source;
+
     /**
      * @param array<string, mixed> $config tablica konfiguracyjna - obsługiwane klucze
      *                                     w opisie klasy
@@ -163,6 +185,10 @@ final class Config
                 ));
             }
         }
+
+        $this->source = $config;
+        $this->readAsUserId = self::userId($config, 'readAsUserId');
+        $this->writeAsUserId = self::userId($config, 'writeAsUserId');
 
         $hasApiKey = isset($config['apiKey']);
         $hasAccessToken = isset($config['accessToken']);
@@ -197,6 +223,15 @@ final class Config
                 );
             }
             $this->instanceName = null;
+            // Proxy platformy buduje nagłówki żądania do API samo i nagłówków klienta nie
+            // przekazuje. Bez tej blokady odczyt "jako użytkownik" wracałby po cichu
+            // NIEFILTROWANY - dlatego odmawiamy tutaj, a nie przy pierwszym żądaniu.
+            if ($this->readAsUserId !== null || $this->writeAsUserId !== null) {
+                throw new ConfigurationException(
+                    'Praca w imieniu użytkownika (asUser, readAsUserId, writeAsUserId) działa tylko w trybie bezpośrednim (apiKey) - '
+                    . 'proxy platformy nie przekazuje nagłówków X-Read-As-User-Id / X-Write-As-User-Id do API.',
+                );
+            }
         }
 
         $serverRaw = $config['server'] ?? ($hasApiKey ? self::DEFAULT_SERVER_DIRECT : self::DEFAULT_SERVER_PROXY);
@@ -238,6 +273,28 @@ final class Config
         $this->clock = $clock;
     }
 
+    /**
+     * Kopia konfiguracji ze zmienionymi kluczami (np. innym użytkownikiem dla
+     * {@see TillioClient::asUser()}). Wartość `null` usuwa klucz.
+     *
+     * @param array<string, mixed> $overrides
+     *
+     * @throws ConfigurationException gdy wynikowa konfiguracja jest niepoprawna
+     */
+    public function with(array $overrides): self
+    {
+        $config = $this->source;
+        foreach ($overrides as $key => $value) {
+            if ($value === null) {
+                unset($config[$key]);
+            } else {
+                $config[$key] = $value;
+            }
+        }
+
+        return new self($config);
+    }
+
     /** Czy klient działa w trybie proxy platformy. */
     public function isProxy(): bool
     {
@@ -277,7 +334,7 @@ final class Config
                 $headers['X-Instance-Name'] = $this->instanceName;
             }
 
-            return $headers;
+            return $headers + $this->actingUserHeaders();
         }
 
         $token = is_callable($this->accessToken) ? ($this->accessToken)() : $this->accessToken;
@@ -286,6 +343,25 @@ final class Config
         }
 
         return ['Authorization' => 'Bearer ' . $token];
+    }
+
+    /**
+     * Nagłówki pracy w imieniu użytkownika (API >= 2.28.0), tryb bezpośredni. API stosuje
+     * każdy tylko do swojego rodzaju żądania (odczyt = GET, zapis = pozostałe), więc oba jadą zawsze.
+     *
+     * @return array<string, string>
+     */
+    private function actingUserHeaders(): array
+    {
+        $headers = [];
+        if ($this->readAsUserId !== null) {
+            $headers['X-Read-As-User-Id'] = (string) $this->readAsUserId;
+        }
+        if ($this->writeAsUserId !== null) {
+            $headers['X-Write-As-User-Id'] = (string) $this->writeAsUserId;
+        }
+
+        return $headers;
     }
 
     /**
@@ -372,6 +448,23 @@ final class Config
         }
 
         return [$token, $connector];
+    }
+
+    /** @param array<string, mixed> $config */
+    private static function userId(array $config, string $key): ?int
+    {
+        $value = $config[$key] ?? null;
+        if ($value === null) {
+            return null;
+        }
+        if (!is_int($value) || $value < 1) {
+            throw new ConfigurationException(sprintf(
+                'Klucz konfiguracji "%s" musi być dodatnią liczbą całkowitą (id użytkownika Tillio z users()->list()).',
+                $key,
+            ));
+        }
+
+        return $value;
     }
 
     /**

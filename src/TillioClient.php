@@ -70,16 +70,102 @@ final class TillioClient
      * `rateLimits`, `maxAttempts`, `retryBaseDelay`, `retryMaxDelay`,
      * `maxRetryAfter`, `transport`, `clock`.
      *
-     * @param array<string, mixed> $config tablica konfiguracyjna
+     * @param array<string, mixed>|Config $config      tablica konfiguracyjna (obiekt Config
+     *                                                  przekazuje sam klient w {@see asUser()})
+     * @param RateLimiter|null            $rateLimiter @internal limiter klienta, z którego powstaje kopia -
+     *                                                  limit API jest per klucz, więc kopie liczą wspólnie
      *
      * @throws Exception\ConfigurationException gdy konfiguracja jest sprzeczna albo niekompletna
      */
-    public function __construct(array $config)
+    public function __construct(array|Config $config, ?RateLimiter $rateLimiter = null)
     {
-        $this->config = new Config($config);
+        $this->config = $config instanceof Config ? $config : new Config($config);
         $this->clock = $this->config->clock ?? new SystemClock();
         $this->transport = $this->config->transport ?? new CurlTransport($this->config);
-        $this->rateLimiter = new RateLimiter($this->config->rateLimits, $this->clock);
+        $this->rateLimiter = $rateLimiter ?? new RateLimiter($this->config->rateLimits, $this->clock);
+    }
+
+    /**
+     * Klient działający w imieniu użytkownika Tillio (API >= 2.28.0) - ten sam klucz
+     * i to samo połączenie, inna osoba. Zwraca NOWY obiekt; ten zostaje bez zmian,
+     * więc jeden klient bazowy obsłuży wielu zalogowanych użytkowników aplikacji:
+     *
+     *     $base = new TillioClient([...]);              // raz, np. w kontenerze
+     *     $asUser = $base->asUser($loggedInUserId);     // per żądanie aplikacji
+     *     $asUser->contractors()->list(['limit' => 50]);       // tylko to, co ta osoba widzi
+     *     $asUser->notes()->create(...);                // ta osoba jest autorem
+     *
+     * `$readAs` zawęża ODCZYT (GET) do rekordów widocznych dla osoby w Tillio: własnych,
+     * zespołu, którym kieruje, i udostępnionych jej uprawnieniami; rekord niewidoczny
+     * to {@see Exception\NotFoundException}, a `total` listy liczy tylko widoczne.
+     * `$writeAs` wykonuje ZAPIS jako ta osoba (autor zmiany, jej uprawnienia).
+     * Drugi argument pominięty = ta sama osoba do zapisu; podaj inną, gdy np. raport
+     * menedżera czyta oczami podwładnego, a zapisuje jako menedżer. `null` w danym
+     * miejscu wyłącza tryb (pełny odczyt klucza / zapis jako konto klucza).
+     *
+     * Czy odpowiedź była filtrowana, mówi {@see ApiResponse::readAsApplied()}
+     * (słowniki, użytkownicy i produkty nie mają czego filtrować). Trasy, których API
+     * jeszcze nie filtruje (kalendarze, pulpity, cele, automatyzacje, poczta), kończą
+     * się {@see Exception\ValidationException} z kodem `readAs.notSupported` - wołaj je
+     * klientem bazowym. Nieznany albo nieaktywny użytkownik: `header.userNotFound`;
+     * osoba bez dostępu do modułu: {@see Exception\AccessDeniedException}
+     * (`readAs.moduleDenied`).
+     *
+     * TYLKO TRYB BEZPOŚREDNI (`apiKey`). W trybie proxy metoda rzuca
+     * ConfigurationException: platforma nie przekazuje tych nagłówków do API, więc
+     * odczyt wróciłby niefiltrowany.
+     *
+     * TO UŁATWIENIE, NIE ZABEZPIECZENIE: posiadacz klucza może podać dowolne id.
+     * Klucz trzymaj po stronie serwera, a id użytkownika bierz z własnego logowania
+     * aplikacji - nigdy z danych, które użytkownik może podmienić.
+     *
+     * @param int|null       $readAs  id użytkownika Tillio dla odczytu
+     * @param int|false|null $writeAs id użytkownika dla zapisu; `false` (domyślnie) = ten sam co `$readAs`
+     *
+     * @throws Exception\ConfigurationException gdy id nie jest dodatnią liczbą całkowitą albo klient
+     *                                          działa w trybie proxy
+     */
+    public function asUser(?int $readAs, int|false|null $writeAs = false): self
+    {
+        return new self($this->config->with([
+            'readAsUserId' => $readAs,
+            'writeAsUserId' => $writeAs === false ? $readAs : $writeAs,
+        ]), $this->rateLimiter);
+    }
+
+    /** Tylko odczyt oczami użytkownika; zapis zostaje bez zmian. Patrz {@see asUser()}. */
+    public function readAs(?int $userId): self
+    {
+        return new self($this->config->with(['readAsUserId' => $userId]), $this->rateLimiter);
+    }
+
+    /** Tylko zapis w imieniu użytkownika; odczyt zostaje bez zmian. Patrz {@see asUser()}. */
+    public function writeAs(?int $userId): self
+    {
+        return new self($this->config->with(['writeAsUserId' => $userId]), $this->rateLimiter);
+    }
+
+    /**
+     * Zegar klienta - dla zasobów, które czekają na wynik długiej operacji
+     * (render dokumentu); w testach podmieniany przez klucz konfiguracji `clock`.
+     *
+     * @internal
+     */
+    public function clock(): Clock
+    {
+        return $this->clock;
+    }
+
+    /** Id użytkownika, którego oczami ten klient czyta (null = pełny odczyt klucza). */
+    public function readAsUserId(): ?int
+    {
+        return $this->config->readAsUserId;
+    }
+
+    /** Id użytkownika, w którego imieniu ten klient zapisuje (null = konto klucza). */
+    public function writeAsUserId(): ?int
+    {
+        return $this->config->writeAsUserId;
     }
 
     /** Kontrahenci: kartoteki, adresy, upsert z wyszukiwaniem duplikatów. */
@@ -327,6 +413,10 @@ final class TillioClient
      * accessUntil}` - przed zakładaniem kont widać, czy jest miejsce (zamiast czekać
      * na 409 `user.limitReached`); `maxUsers` i `accessUntil` null = bez limitu
      * i bez terminu.
+     *
+     * `readAsUserId` (API >= 2.28.0): użytkownik z {@see asUser()} / {@see readAs()},
+     * którego oczami czytane jest żądanie - potwierdzenie, że nagłówek dotarł do API;
+     * null = pełny odczyt klucza.
      *
      * @return array<string, mixed>
      */

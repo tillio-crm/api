@@ -6,6 +6,8 @@ namespace TillioCrm\Api\Resources;
 
 use TillioCrm\Api\Dto\CategoryInput;
 use TillioCrm\Api\Dto\DocumentCategory;
+use TillioCrm\Api\Dto\DocumentDocx;
+use TillioCrm\Api\Dto\DocumentGeneration;
 use TillioCrm\Api\Dto\DocumentNumeration;
 use TillioCrm\Api\Dto\DocumentNumerationInput;
 use TillioCrm\Api\Dto\DocumentType;
@@ -344,5 +346,130 @@ final readonly class GeneratedDocuments extends Resource
             $this->client->post(sprintf('v2/documents/%d/regenerate', $id), self::payload($input)),
             'documentId',
         );
+    }
+
+    /**
+     * `POST /v2/contractors/{contractorId}/documents` z `async: true` - generowanie
+     * BEZ CZEKANIA (API >= 2.29.0). API sprawdza dane, odpowiada od razu, a dokument
+     * powstaje w tle; wynik odbierasz przez {@see generationStatus()} albo wygodniej
+     * {@see waitForGeneration()}. Dla dokumentów, których render trwa dłużej, niż
+     * wytrzymuje połączenie (proxy platformy zrywa po kilkudziesięciu sekundach).
+     *
+     * Wymaga `externalId` w wejściu - to po nim odbierasz wynik. Błędy widoczne od
+     * razu (typ, szablon, format pól) wracają jak w {@see create()} jako
+     * ValidationException; błędy danych formularza wykrywane przez CRM trafiają do
+     * stanu `failed`. Gdy dokument z tym znacznikiem już istnieje, wraca on od razu
+     * (stan `ready`). Powtórzone wywołanie w trakcie renderu zwraca `pending` i nie
+     * uruchamia drugiego generowania.
+     *
+     *     $input = new GeneratedDocumentInput(documentTypeId: 517, data: [...], externalId: 'umowa-42:v1');
+     *     $documents = $client->generatedDocuments();
+     *     $documents->createAsync(949533, $input);
+     *     $result = $documents->waitForGeneration(949533, 'umowa-42:v1');
+     *     if ($result->isReady()) { $pdf = $client->download($result->document->downloadUrl); }
+     *
+     * @param GeneratedDocumentInput|array<string, mixed> $input
+     */
+    public function createAsync(int $contractorId, GeneratedDocumentInput|array $input): DocumentGeneration
+    {
+        $response = $this->client->post(
+            sprintf('v2/contractors/%d/documents', $contractorId),
+            ['async' => true] + self::payload($input),
+        );
+        $data = self::single($response);
+
+        // 201 = dokument wrócił od razu (powtórka znacznika albo API sprzed 2.29.0).
+        return isset($data['status']) && !isset($data['id'])
+            ? DocumentGeneration::fromArray($data)
+            : DocumentGeneration::fromDocument($data);
+    }
+
+    /**
+     * `GET /v2/contractors/{contractorId}/documents/generation/{externalId}` - stan
+     * generowania rozpoczętego przez {@see createAsync()} (API >= 2.29.0).
+     *
+     * {@see \TillioCrm\Api\Exception\NotFoundException} (`document.generationNotFound`):
+     * nie ma dokumentu z tym znacznikiem i nic się nie generuje - zły znacznik albo
+     * render przerwany po stronie serwera (wtedy zleć generowanie ponownie).
+     */
+    public function generationStatus(int $contractorId, string $externalId): DocumentGeneration
+    {
+        return DocumentGeneration::fromArray(self::single($this->client->get(
+            sprintf('v2/contractors/%d/documents/generation/%s', $contractorId, rawurlencode($externalId)),
+        )));
+    }
+
+    /**
+     * Odpytuje {@see generationStatus()} aż do `ready` albo `failed`.
+     *
+     * @param float $timeoutSeconds ile najdłużej czekać; po tym czasie wraca ostatni stan (`pending`)
+     */
+    public function waitForGeneration(int $contractorId, string $externalId, float $timeoutSeconds = 180.0): DocumentGeneration
+    {
+        $clock = $this->client->clock();
+        $deadline = $clock->now() + $timeoutSeconds;
+        while (true) {
+            $state = $this->generationStatus($contractorId, $externalId);
+            if (!$state->isPending() || $clock->now() >= $deadline) {
+                return $state;
+            }
+            $clock->sleep(self::pollDelay($state->retryAfterSeconds, $deadline - $clock->now()));
+        }
+    }
+
+    /**
+     * `GET /v2/documents/{id}/docx` - dokument jako edytowalny plik Word (API >= 2.29.0).
+     *
+     * W Tillio zapisany zostaje wyłącznie PDF; .docx powstaje na żądanie z danych
+     * dokumentu jako plik tymczasowy (godzina). Pierwsze wywołanie rozpoczyna render
+     * i zwraca `pending`, kolejne - `pending`, a potem `ready` z linkiem. Najprościej
+     * użyć {@see waitForDocx()} albo {@see downloadDocx()}.
+     *
+     * Działa dla dokumentu z wypełnionym `GeneratedDocument::$docxUrl` (wygenerowany,
+     * z typu opartego na pliku źródłowym Google Docs); w pozostałych przypadkach API
+     * odpowiada 409 `document.docxNotAvailable`.
+     */
+    public function docx(int $id): DocumentDocx
+    {
+        return DocumentDocx::fromArray(self::single($this->client->get(sprintf('v2/documents/%d/docx', $id))));
+    }
+
+    /**
+     * Odpytuje {@see docx()} aż do `ready` albo `failed`.
+     *
+     * @param float $timeoutSeconds ile najdłużej czekać; po tym czasie wraca ostatni stan (`pending`)
+     */
+    public function waitForDocx(int $id, float $timeoutSeconds = 180.0): DocumentDocx
+    {
+        $clock = $this->client->clock();
+        $deadline = $clock->now() + $timeoutSeconds;
+        while (true) {
+            $state = $this->docx($id);
+            if (!$state->isPending() || $clock->now() >= $deadline) {
+                return $state;
+            }
+            $clock->sleep(self::pollDelay($state->retryAfterSeconds, $deadline - $clock->now()));
+        }
+    }
+
+    /**
+     * Treść pliku .docx dokumentu: czeka na render ({@see waitForDocx()}) i pobiera plik
+     * z linku. Null, gdy pliku nie udało się przygotować w zadanym czasie albo render
+     * się nie powiódł - stan sprawdzisz przez {@see docx()}.
+     *
+     *     $bytes = $client->generatedDocuments()->downloadDocx(363);
+     *     if ($bytes !== null) { file_put_contents('umowa.docx', $bytes); }
+     */
+    public function downloadDocx(int $id, float $timeoutSeconds = 180.0): ?string
+    {
+        $state = $this->waitForDocx($id, $timeoutSeconds);
+
+        return $state->isReady() && $state->downloadUrl !== null ? $this->client->download($state->downloadUrl) : null;
+    }
+
+    /** Przerwa między zapytaniami o stan: podpowiedź API, nie krócej niż sekunda i nie dłużej niż do terminu. */
+    private static function pollDelay(?float $retryAfterSeconds, float $remaining): float
+    {
+        return max(0.0, min(max(1.0, $retryAfterSeconds ?? 5.0), $remaining));
     }
 }

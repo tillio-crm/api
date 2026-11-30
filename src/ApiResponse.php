@@ -65,6 +65,16 @@ final readonly class ApiResponse
     /**
      * Nagłówek odpowiedzi po nazwie (bez rozróżniania wielkości liter) albo null.
      */
+    /**
+     * Czy API przefiltrowało tę odpowiedź pod użytkownika z `TillioClient::asUser()`
+     * (nagłówek `X-Read-As-Applied`, API >= 2.28.0). `false` przy kliencie bez
+     * użytkownika oraz na trasach, gdzie nie ma czego filtrować (słowniki, użytkownicy).
+     */
+    public function readAsApplied(): bool
+    {
+        return strtolower(trim((string) $this->header('X-Read-As-Applied'))) === 'true';
+    }
+
     public function header(string $name): ?string
     {
         return $this->headers[strtolower($name)] ?? null;

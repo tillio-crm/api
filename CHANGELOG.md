@@ -5,6 +5,33 @@ z perspektywy konsumenta SDK; wpisy grupowane per wydanie (przy 0.1.0 wszystko
 jest nowe, od kolejnych wydań sekcje Dodane/Zmienione/Naprawione).
 Wersjonowanie: semver (przed 1.0.0 zmiany łamiące = minor).
 
+## [Unreleased]
+
+Dostosowanie do kontraktu API 2.28.0 - 2.29.0: praca w imieniu użytkownika Tillio,
+dokument z generatora jako .docx i generowanie dokumentu bez czekania. Przybyły dwie
+trasy (278 z 278). Minor - nowe metody, pola i klucze konfiguracji; bez zmian łamiących.
+
+### Dodane
+- Praca w imieniu użytkownika (API >= 2.28.0): `TillioClient::asUser($id)` zwraca kopię
+  klienta, która czyta tylko to, co dana osoba widzi w Tillio, i zapisuje jako ona.
+  Warianty `readAs()`, `writeAs()` oraz `asUser($readAs, $writeAs)`; odczyt
+  bieżących ustawień przez `readAsUserId()` i `writeAsUserId()`. Kopie współdzielą limiter
+  żądań z klientem bazowym. Klucze konfiguracji `readAsUserId` i `writeAsUserId`
+  i `Config::with()`. Tylko tryb bezpośredni: w trybie proxy `asUser()` rzuca
+  `ConfigurationException`, bo platforma nie przekazuje tych nagłówków do API.
+- `ApiResponse::readAsApplied()` - czy API przefiltrowało odpowiedź pod użytkownika.
+- Dokument jako edytowalny .docx (API >= 2.29.0): `generatedDocuments()->docx($id)`
+  (stan pliku tymczasowego), `waitForDocx()` (czeka na render) i `downloadDocx()`
+  (zwraca treść pliku). Nowe DTO `DocumentDocx`, pole `GeneratedDocument::$docxUrl`.
+- Generowanie dokumentu bez czekania (API >= 2.29.0): `generatedDocuments()->createAsync()`
+  odpowiada od razu, wynik przez `generationStatus()` albo `waitForGeneration()`.
+  Nowe DTO `DocumentGeneration` (`pending`, `ready` z dokumentem, `failed` z listą błędów).
+- README: sekcja „Praca w imieniu użytkownika”.
+
+### Zmienione
+- `TillioClient::__construct()` przyjmuje także obiekt `Config` (używane wewnętrznie
+  przez `asUser()`); wywołania z tablicą działają bez zmian.
+
 ## [0.12.1] - 2026-11-28
 
 Porządki w dokumentacji, bez zmian w kodzie SDK.
