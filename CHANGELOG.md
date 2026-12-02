@@ -5,7 +5,7 @@ z perspektywy konsumenta SDK; wpisy grupowane per wydanie (przy 0.1.0 wszystko
 jest nowe, od kolejnych wydań sekcje Dodane/Zmienione/Naprawione).
 Wersjonowanie: semver (przed 1.0.0 zmiany łamiące = minor).
 
-## [Unreleased]
+## [0.14.0] - 2026-12-03
 
 Praca w imieniu użytkownika działa także w trybie proxy: platforma tillio-apps od
 wersji 1.5.6 przekazuje nagłówki `X-Read-As-User-Id` i `X-Write-As-User-Id` do API.
@@ -744,7 +744,8 @@ Pierwsze wydanie. Wymaga Tillio API v2 w wersji **co najmniej 2.0.4**
 - Selfcheck z raportem (HTTP 500 z raportem dryfu to wynik, nie awaria),
   `health()`, `whoami()`, `openapi()`, `modules()`.
 
-[Unreleased]: https://github.com/tillio-crm/api/compare/0.13.0...HEAD
+[Unreleased]: https://github.com/tillio-crm/api/compare/0.14.0...HEAD
+[0.14.0]: https://github.com/tillio-crm/api/compare/0.13.0...0.14.0
 [0.13.0]: https://github.com/tillio-crm/api/compare/0.12.1...0.13.0
 [0.12.1]: https://github.com/tillio-crm/api/compare/0.12.0...0.12.1
 [0.12.0]: https://github.com/tillio-crm/api/compare/0.11.0...0.12.0
