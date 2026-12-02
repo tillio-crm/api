@@ -302,13 +302,14 @@ $client->notes()->create(...);                      // ta osoba jest autorem not
 
 Kopie współdzielą limiter żądań z klientem bazowym (limit API jest per klucz).
 
-> **To ułatwienie, nie zabezpieczenie.** Posiadacz klucza może podać dowolne id. Klucz
-> trzymaj wyłącznie po stronie serwera, a id użytkownika bierz z własnego logowania
-> aplikacji - nigdy z danych, które użytkownik może podmienić.
+> **To ułatwienie, nie zabezpieczenie.** Posiadacz klucza (w trybie proxy: tokenu
+> aplikacji) może podać dowolne id. Klucz i token trzymaj wyłącznie po stronie serwera,
+> a id użytkownika bierz z własnego logowania aplikacji - nigdy z danych, które
+> użytkownik może podmienić.
 
-Działa tylko w **trybie bezpośrednim** (klucz API). W trybie proxy `asUser()` rzuca
-`ConfigurationException`: platforma nie przekazuje tych nagłówków do API, więc odczyt
-wróciłby niefiltrowany.
+Działa w obu trybach. W **trybie proxy** platforma przekazuje nagłówki do API od
+tillio-apps 1.5.6 (SDK 0.14.0 zdjęło dawną blokadę). Złą wartość odrzuca już samo proxy:
+`ProxyException` z `reason()` równym `header_invalid`.
 
 ## Obsługa błędów
 
@@ -333,6 +334,7 @@ API zawsze zwraca prawdziwy status HTTP i typowany kontrakt błędu
 | `FeatureNotSupportedException` (501) | trasa istnieje, ale CRM tej instalacji jest za stary na tę funkcję | zaktualizuj CRM - retry nic nie da |
 | `ServerException` (5xx) | awaria API/CRM | SDK ponawia sam |
 | `ProxyAccessDeniedException` | platforma nie zezwala apce na tę operację | popraw manifest apki, nie klucz |
+| `ProxyException` | inna odmowa albo awaria proxy platformy; `reason()` podaje powód, gdy platforma go nadała (`header_invalid`, `connector_missing`, `crm_admin_route`) | zależnie od powodu - popraw wywołanie albo połączenie w instalacji |
 | `TransportException` | żądanie w ogóle nie dojechało | SDK ponawia sam |
 
 ```php

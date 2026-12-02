@@ -20,4 +20,17 @@ namespace TillioCrm\Api\Exception;
  */
 class ProxyException extends ApiException
 {
+    /**
+     * Powód odmowy nadany przez platformę (`_error.reason`, tillio-apps >= 1.5.6), np.
+     * `header_invalid` (zła wartość nagłówka pracy w imieniu użytkownika), `connector_missing`
+     * (instalacja bez połączenia z CRM), `crm_admin_route` (trasa administracyjna dla tokenu
+     * użytkownika). `null`, gdy platforma go nie podała - starsza wersja albo błąd bez powodu.
+     */
+    public function reason(): ?string
+    {
+        $error = $this->body['_error'] ?? null;
+        $reason = is_array($error) ? ($error['reason'] ?? null) : null;
+
+        return is_string($reason) && $reason !== '' ? $reason : null;
+    }
 }

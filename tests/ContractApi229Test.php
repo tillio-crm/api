@@ -72,18 +72,28 @@ final class ContractApi229Test extends TestCase
         self::assertContains('X-Api-Key: Test:klucz', $headers);
     }
 
-    public function testActingUserIsRejectedInProxyMode(): void
+    public function testActingUserHeadersAreSentInProxyMode(): void
     {
-        // Proxy platformy nie przekazuje nagłówków klienta - odczyt wróciłby niefiltrowany.
-        $proxy = new TillioClient(['accessToken' => 'token-apki', 'rateLimits' => [], 'transport' => $this->transport]);
+        // Proxy platformy przekazuje oba nagłówki do API od tillio-apps 1.5.6.
+        $headers = self::preparedHeaders(new Config(['accessToken' => 'token-apki', 'readAsUserId' => 24, 'writeAsUserId' => 7]));
 
-        $this->expectException(ConfigurationException::class);
-        $this->expectExceptionMessage('tylko w trybie bezpośrednim');
-
-        $proxy->asUser(24);
+        self::assertContains('Authorization: Bearer token-apki', $headers);
+        self::assertContains('X-Read-As-User-Id: 24', $headers);
+        self::assertContains('X-Write-As-User-Id: 7', $headers);
     }
 
-    public function testProxyModeSendsNoActingUserHeaders(): void
+    public function testAsUserWorksInProxyMode(): void
+    {
+        $proxy = new TillioClient(['accessToken' => 'token-apki', 'rateLimits' => [], 'transport' => $this->transport]);
+
+        $asUser = $proxy->asUser(24);
+
+        self::assertSame(24, $asUser->readAsUserId());
+        self::assertSame(24, $asUser->writeAsUserId());
+        self::assertNull($proxy->readAsUserId());
+    }
+
+    public function testProxyModeSendsNoActingUserHeadersByDefault(): void
     {
         $headers = self::preparedHeaders(new Config(['accessToken' => 'token-apki']));
 

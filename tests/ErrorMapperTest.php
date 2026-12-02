@@ -220,6 +220,24 @@ final class ErrorMapperTest extends TestCase
 
         self::assertInstanceOf(ProxyException::class, $e);
         self::assertNotInstanceOf(ProxyBinaryResponseException::class, $e);
+        self::assertNull($e->reason());
+    }
+
+    public function testProxyRefusalCarriesReason(): void
+    {
+        // tillio-apps >= 1.5.6: odmowa proxy niesie `_error.reason`; zła wartość nagłówka
+        // pracy w imieniu użytkownika kończy się 400 na proxy, bez wywołania API.
+        $body = (string) json_encode(['_error' => [
+            'code' => 400,
+            'message' => 'Nagłówek X-Read-As-User-Id musi być identyfikatorem użytkownika CRM (liczba od 1).',
+            'reason' => 'header_invalid',
+        ]]);
+
+        $e = ErrorMapper::map(new TransportResponse(400, $body), viaProxy: true);
+
+        self::assertInstanceOf(ProxyException::class, $e);
+        self::assertSame('proxy.error', $e->errorCode);
+        self::assertSame('header_invalid', $e->reason());
     }
 
     public function testWithoutProxyFlagHumanSentenceKeepsType(): void

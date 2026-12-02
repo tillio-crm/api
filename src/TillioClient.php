@@ -111,19 +111,17 @@ final class TillioClient
      * osoba bez dostępu do modułu: {@see Exception\AccessDeniedException}
      * (`readAs.moduleDenied`).
      *
-     * TYLKO TRYB BEZPOŚREDNI (`apiKey`). W trybie proxy metoda rzuca
-     * ConfigurationException: platforma nie przekazuje tych nagłówków do API, więc
-     * odczyt wróciłby niefiltrowany.
+     * Oba tryby. W trybie proxy platforma przekazuje nagłówki do API od tillio-apps 1.5.6;
+     * odmowę samego proxy rozpoznasz po {@see Exception\ProxyException::reason()}.
      *
-     * TO UŁATWIENIE, NIE ZABEZPIECZENIE: posiadacz klucza może podać dowolne id.
-     * Klucz trzymaj po stronie serwera, a id użytkownika bierz z własnego logowania
-     * aplikacji - nigdy z danych, które użytkownik może podmienić.
+     * TO UŁATWIENIE, NIE ZABEZPIECZENIE: posiadacz klucza (w proxy: tokenu aplikacji)
+     * może podać dowolne id. Klucz i token trzymaj po stronie serwera, a id użytkownika
+     * bierz z własnego logowania aplikacji - nigdy z danych, które użytkownik może podmienić.
      *
      * @param int|null       $readAs  id użytkownika Tillio dla odczytu
      * @param int|false|null $writeAs id użytkownika dla zapisu; `false` (domyślnie) = ten sam co `$readAs`
      *
-     * @throws Exception\ConfigurationException gdy id nie jest dodatnią liczbą całkowitą albo klient
-     *                                          działa w trybie proxy
+     * @throws Exception\ConfigurationException gdy id nie jest dodatnią liczbą całkowitą
      */
     public function asUser(?int $readAs, int|false|null $writeAs = false): self
     {

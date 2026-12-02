@@ -29,7 +29,7 @@ use TillioCrm\Api\Transport\TransportInterface;
  *  - `readAsUserId`, `writeAsUserId` (int) - praca w imieniu użytkownika Tillio
  *    (nagłówki `X-Read-As-User-Id` / `X-Write-As-User-Id`, API >= 2.28.0); zwykle
  *    ustawiane per użytkownik przez `TillioClient::asUser()`, nie w konfiguracji;
- *    tylko tryb bezpośredni (proxy platformy tych nagłówków nie przekazuje),
+ *    oba tryby (w proxy od tillio-apps 1.5.6),
  *  - `server` (string, domyślny zależny od trybu),
  *  - `timeout`, `connectTimeout` (sekundy),
  *  - `caFile` (ścieżka do CA bundle dla środowisk bez `curl.cainfo`),
@@ -223,15 +223,6 @@ final class Config
                 );
             }
             $this->instanceName = null;
-            // Proxy platformy buduje nagłówki żądania do API samo i nagłówków klienta nie
-            // przekazuje. Bez tej blokady odczyt "jako użytkownik" wracałby po cichu
-            // NIEFILTROWANY - dlatego odmawiamy tutaj, a nie przy pierwszym żądaniu.
-            if ($this->readAsUserId !== null || $this->writeAsUserId !== null) {
-                throw new ConfigurationException(
-                    'Praca w imieniu użytkownika (asUser, readAsUserId, writeAsUserId) działa tylko w trybie bezpośrednim (apiKey) - '
-                    . 'proxy platformy nie przekazuje nagłówków X-Read-As-User-Id / X-Write-As-User-Id do API.',
-                );
-            }
         }
 
         $serverRaw = $config['server'] ?? ($hasApiKey ? self::DEFAULT_SERVER_DIRECT : self::DEFAULT_SERVER_PROXY);
@@ -342,12 +333,13 @@ final class Config
             throw new ConfigurationException('Provider "accessToken" zwrócił pusty token.');
         }
 
-        return ['Authorization' => 'Bearer ' . $token];
+        return ['Authorization' => 'Bearer ' . $token] + $this->actingUserHeaders();
     }
 
     /**
-     * Nagłówki pracy w imieniu użytkownika (API >= 2.28.0), tryb bezpośredni. API stosuje
-     * każdy tylko do swojego rodzaju żądania (odczyt = GET, zapis = pozostałe), więc oba jadą zawsze.
+     * Nagłówki pracy w imieniu użytkownika (API >= 2.28.0), oba tryby: proxy platformy
+     * przekazuje je do API od tillio-apps 1.5.6. API stosuje każdy tylko do swojego rodzaju
+     * żądania (odczyt = GET, zapis = pozostałe), więc oba jadą zawsze.
      *
      * @return array<string, string>
      */

@@ -5,6 +5,21 @@ z perspektywy konsumenta SDK; wpisy grupowane per wydanie (przy 0.1.0 wszystko
 jest nowe, od kolejnych wydań sekcje Dodane/Zmienione/Naprawione).
 Wersjonowanie: semver (przed 1.0.0 zmiany łamiące = minor).
 
+## [Unreleased]
+
+Praca w imieniu użytkownika działa także w trybie proxy: platforma tillio-apps od
+wersji 1.5.6 przekazuje nagłówki `X-Read-As-User-Id` i `X-Write-As-User-Id` do API.
+Bez zmian kontraktu API (nadal 2.29.x, 278 tras).
+
+### Zmienione
+- `asUser()`, `readAs()`, `writeAs()` oraz klucze `readAsUserId` i `writeAsUserId`
+  działają w trybie proxy (`accessToken`). Dotąd SDK rzucało tam `ConfigurationException`.
+
+### Dodane
+- `ProxyException::reason()` - powód odmowy nadany przez platformę (`_error.reason`,
+  tillio-apps >= 1.5.6): `header_invalid` (zła wartość nagłówka użytkownika),
+  `connector_missing`, `crm_admin_route`; `null`, gdy platforma go nie podała.
+
 ## [0.13.0] - 2026-11-30
 
 Dostosowanie do kontraktu API 2.28.0 - 2.29.0: praca w imieniu użytkownika Tillio,
