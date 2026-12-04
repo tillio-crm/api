@@ -105,3 +105,22 @@ każdy zapis wartości kończy się 422 - na każdym rekordzie, także utworzony
 przed chwilą przez tę samą integrację. Objaw myli (wygląda na brak uprawnień
 do rekordu). Zawsze podawaj `editableBy` z użytkownikiem, na którym działa
 klucz API.
+Od API 2.30.0 taki błąd naprawisz bez zakładania pola od nowa:
+
+```php
+// KOMPLETNA lista docelowa - zostaw na niej użytkownika klucza API
+$field = $client->customFields()->setEditableBy('contractor', 'contractor_str_4', ['userIds' => [7, 24]]);
+$field->editableBy;   // dostęp po zapisie
+
+// null zdejmuje ograniczenie (pole dla wszystkich)
+$client->customFields()->setEditableBy('contractor', 'contractor_str_4', null);
+```
+
+W CRM odczyt i edycja pola mają jedną listę - osobnej listy samego odczytu jeszcze nie ma.
+
+Filtr po polu przyjmuje od API 2.30.0 paczkę wartości (do 100) - rekord pasuje, gdy ma
+którąkolwiek z nich, przy polu wielowartościowym też:
+
+```php
+$page = $client->contractors()->list(['customField' => ['contractor_str_1' => ['OPT-1', 'OPT-2']]]);
+```

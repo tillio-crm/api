@@ -7,11 +7,13 @@ namespace TillioCrm\Api\Resources;
 use TillioCrm\Api\Dto\Attachment;
 use TillioCrm\Api\Dto\CategoryInput;
 use TillioCrm\Api\Dto\Note;
+use TillioCrm\Api\Dto\NoteBatchItem;
 use TillioCrm\Api\Dto\NoteContact;
 use TillioCrm\Api\Dto\NoteInput;
 use TillioCrm\Api\Dto\NoteTemplate;
 use TillioCrm\Api\Dto\NoteTemplateInput;
 use TillioCrm\Api\Dto\TemplateCategory;
+use TillioCrm\Api\Dto\UpsertResult;
 use TillioCrm\Api\Dto\WriteResult;
 use TillioCrm\Api\Page;
 use TillioCrm\Api\Transport\FileUpload;
@@ -22,6 +24,9 @@ use TillioCrm\Api\Transport\FileUpload;
  */
 final readonly class Notes extends Resource
 {
+    /** Najwięcej pozycji w jednej paczce {@see createBatch()} - limit API. */
+    public const int BATCH_MAX_ITEMS = 100;
+
     /**
      * `GET /v2/notes` - strona listy.
      *
@@ -80,6 +85,37 @@ final readonly class Notes extends Resource
             $this->client->post(sprintf('v2/contractors/%d/notes', $contractorId), self::payload($input)),
             'noteId',
         );
+    }
+
+    /**
+     * `POST /v2/notes/batch` - wiele notatek pod wieloma rekordami jednym żądaniem
+     * (API >= 2.30.0), np. notatka integracji przy każdym kontrahencie z paczki
+     * `contractors()->upsert()` zamiast osobnego `create()` na kontrahenta.
+     *
+     *     $result = $client->notes()->createBatch([
+     *         NoteBatchItem::forContractor(950301, new NoteInput(noteTypeId: 1, title: 'Synchronizacja z Optima')),
+     *         NoteBatchItem::forContact(3921, new NoteInput(noteTypeId: 1, title: 'Rozmowa')),
+     *     ]);
+     *     $result->hasFailures();
+     *
+     * HTTP jest ZAWSZE 200 przy poprawnej kopercie - wynik per pozycja w {@see UpsertResult}
+     * (`created|failed`, w kolejności wejścia, `noteId` przy sukcesie). Nieistniejący
+     * rekord to `failed` z błędem na polu wskazania. Najwyżej {@see self::BATCH_MAX_ITEMS}
+     * pozycji; większy zbiór dziel `array_chunk()` i scalaj wyniki
+     * `merge($next->withIndexOffset($offset))`. Tablica zamiast {@see NoteBatchItem} to
+     * surowa pozycja API: treść + dokładnie jedno z `contractorId`, `contactId`, `leadId`,
+     * `pipelineItemId`.
+     *
+     * @param list<NoteBatchItem|array<string, mixed>> $items
+     */
+    public function createBatch(array $items): UpsertResult
+    {
+        $rows = [];
+        foreach ($items as $item) {
+            $rows[] = self::payload($item);
+        }
+
+        return UpsertResult::fromResponse($this->client->post('v2/notes/batch', ['items' => $rows]));
     }
 
     /**

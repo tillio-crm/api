@@ -11,7 +11,7 @@ use TillioCrm\Api\RouteMap;
  * GWARANCJA POKRYCIA 100% TRAS.
  *
  * `RouteMap::MAP` jest kanonicznym obrazem specyfikacji OpenAPI API v2
- * (278 tras, kontrakt 2.29.0). Sama specyfikacja nie leży w repo - każda instancja serwuje ją
+ * (285 tras, kontrakt 2.30.0). Sama specyfikacja nie leży w repo - każda instancja serwuje ją
  * publicznie pod `GET /v2/openapi.json`, więc pełne porównanie 1:1 robi się
  * na żądanie: pobierz zrzut i wskaż go zmienną środowiskową
  * `TILLIO_OPENAPI_FILE` - test porówna mapę z plikiem. Bez tej zmiennej
@@ -52,9 +52,9 @@ final class RouteCoverageTest extends TestCase
 
     public function testRouteCountMatchesContract(): void
     {
-        // Twarda liczba ze specyfikacji (kontrakt 2.26.0). Aktualizacja
+        // Twarda liczba ze specyfikacji (kontrakt 2.30.0). Aktualizacja
         // kontraktu = świadoma zmiana tej liczby RAZEM z wpisem i implementacją.
-        self::assertCount(278, RouteMap::MAP);
+        self::assertCount(285, RouteMap::MAP);
     }
 
     public function testEveryRouteKeyIsWellFormed(): void

@@ -12,8 +12,9 @@ namespace TillioCrm\Api\Dto;
  * PUŁAPKI (potwierdzone na żywym API):
  *  - ZAWSZE podawaj `editableBy` z użytkownikiem, na którym działa klucz API -
  *    pole założone bez tego przyjmuje odczyt, ale KAŻDY zapis wartości kończy
- *    się 422, także na rekordach własnych integracji, a definicji nie da się
- *    potem poprawić (trzeba założyć nowe pole),
+ *    się 422, także na rekordach własnych integracji (od API 2.30.0 dostęp
+ *    poprawisz `customFields()->setEditableBy()`, wcześniej trzeba było
+ *    założyć nowe pole),
  *  - wyszukiwanie duplikatów (`duplicateCheck: ["custom:<key>"]`) działa tylko
  *    dla typów INT/STR/VARCHAR - pole typu wyboru odpadnie przy zapisie,
  *  - etykieta (`name`) jest unikalna w encji - zakładanie rób idempotentnie:

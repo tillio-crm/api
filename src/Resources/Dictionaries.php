@@ -988,6 +988,44 @@ final readonly class Dictionaries extends Resource
     }
 
     /**
+     * `GET /v2/product/measures` - jednostki miary produktu i pozycji zamówienia
+     * (`measureId`; API >= 2.30.0).
+     *
+     * @return list<DictionaryEntry>
+     */
+    public function productMeasures(): array
+    {
+        return $this->entries('v2/product/measures');
+    }
+
+    /**
+     * `POST /v2/product/measures` - nowa jednostka miary (API >= 2.30.0). Wymagane `name`,
+     * opcjonalnie `active` (pominięte = aktywna). Nazwa jest unikalna: zajęta to 409
+     * `dictionary.duplicateName` z id istniejącej jednostki w `ApiException::$body['existingId']`.
+     *
+     * Na części instalacji CRM nie przyjmuje jeszcze nowych jednostek (ograniczenie bazy po
+     * stronie CRM) - API odpowiada wtedy 422 z opisem przyczyny. Odczyt i zmiana istniejących
+     * jednostek działają.
+     *
+     * @param DictionaryEntryInput|array<string, mixed> $input
+     */
+    public function createProductMeasure(DictionaryEntryInput|array $input): WriteResult
+    {
+        return $this->createEntry('v2/product/measures', $input);
+    }
+
+    /**
+     * `PUT /v2/product/measures/{id}` - zmiana `name` albo `active` jednostki miary
+     * (API >= 2.30.0); nazwa zajęta przez inną jednostkę to 409 jak w {@see createProductMeasure()}.
+     *
+     * @param DictionaryEntryInput|array<string, mixed> $input
+     */
+    public function updateProductMeasure(int $id, DictionaryEntryInput|array $input): WriteResult
+    {
+        return $this->updateEntry('v2/product/measures', $id, $input);
+    }
+
+    /**
      * `GET /v2/currencies` - kody walut instancji.
      *
      * @return list<string>

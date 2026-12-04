@@ -22,15 +22,24 @@ use TillioCrm\Api\Exception\InvalidFilterException;
  * `CustomFieldFilter`), a zamierzone filtrowanie po braku wartości wyraża się
  * enumem `CustomFieldFilter::NotSet`.
  *
- * FILTRY-LISTY (API >= 2.17.0): lista wartości (`['id' => [12, 15, 18]]`) wychodzi
- * jako `id=12,15,18` - tak v2 przyjmuje wiele id w jednym filtrze dokładnym po liczbie
- * całkowitej (`id`, `contractorId`, `leadId`, `ownerUserId` i pozostałe `*Id` na każdej
- * liście), a `include` wiele wartości. Zagnieżdżona tablica `id[0]=12&id[1]=15` to dla
- * v2 błąd 400, więc sklejamy tu, a nie u wołającego. Duplikaty wypadają (API i tak je
- * pomija), a PRZED wysłaniem odrzucamy: więcej niż {@see MAX_LIST_VALUES} wartości
- * (limit API), pustą listę (bez filtra zapytanie zwróciłoby WSZYSTKIE rekordy) i element,
- * który nie jest liczbą całkowitą ani tekstem bez przecinka. Instancja starsza niż
- * 2.17.0 odrzuci listę błędem 400 `query.invalidValue`.
+ * FILTRY-LISTY - rekord pasuje, gdy ma DOWOLNĄ z wartości. Zapis zależy od typu elementów:
+ *  - same liczby całkowite (`['id' => [12, 15, 18]]`) wychodzą jako `id=12,15,18`
+ *    (API >= 2.17.0, filtry dokładne po liczbie: `id`, `contractorId`, `leadId`,
+ *    `ownerUserId` i pozostałe `*Id`), tak samo `include` (wiele wartości po przecinku),
+ *  - lista z tekstem (`['taxId' => ['5260250995', '1234567890']]`, także `['id' => ['12']]`)
+ *    wychodzi zapisem tablicowym `taxId[0]=...&taxId[1]=...` (API >= 2.30.0, każdy filtr
+ *    dokładny po tekście albo liczbie: `taxId`, `sku`, `externalId`, `ean`...). Tekst może
+ *    zawierać przecinek (SKU), bo nic nie jest sklejane. Starsza instancja odrzuci taki
+ *    zapis błędem 400 `query.invalidValue` - przy niej id podawaj jako liczby,
+ *  - lista w `customField` (`['customField' => ['erp_id' => ['OPT-1', 'OPT-2']]]`) wychodzi
+ *    zawsze zapisem tablicowym (API >= 2.30.0); przy polu wielowartościowym rekord pasuje,
+ *    gdy ma którąkolwiek z wartości.
+ * WARTOŚCI TEKSTOWE PODAWAJ JAKO STRINGI: NIP czy SKU jako liczby wyszłyby po przecinku,
+ * a v2 szukałoby wtedy jednego tekstu `a,b` - zero trafień bez błędu. Duplikaty wypadają
+ * (API i tak je pomija), a PRZED wysłaniem odrzucamy: więcej niż {@see MAX_LIST_VALUES}
+ * różnych wartości (limit API), pustą listę (bez filtra zapytanie zwróciłoby WSZYSTKIE
+ * rekordy), element pusty albo inny niż liczba całkowita i tekst, a w zapisie po przecinku
+ * także tekst z przecinkiem.
  *
  * NIE ESCAPUJEMY `%` ANI `_` - decyzja, nie przeoczenie. Filtry częściowe v2
  * escapują znaki wieloznaczne po swojej stronie, zanim opakują wartość w `%…%`.
@@ -47,7 +56,8 @@ final class QueryBuilder
 
     /**
      * Normalizuje tablicę parametrów: wycina `null`-e, formatuje daty i booleany,
-     * skleja listy wartości przecinkiem, waliduje wartości filtrów `customField[...]`.
+     * zapisuje listy wartości (przecinek albo zapis tablicowy - patrz opis klasy),
+     * waliduje wartości filtrów `customField[...]`.
      *
      * @param array<string, mixed> $params
      *
@@ -83,8 +93,15 @@ final class QueryBuilder
                 continue;
             }
 
-            if (is_array($value) && array_is_list($value) && !$inCustomField && $key !== 'customField') {
-                $query[$key] = self::csv((string) $key, $value);
+            if (is_array($value) && array_is_list($value) && $inCustomField) {
+                $query[$key] = self::valueList(sprintf('customField[%s]', $key), $value);
+                continue;
+            }
+
+            if (is_array($value) && array_is_list($value) && $key !== 'customField') {
+                $query[$key] = $key === 'include' || self::onlyIntegers($value)
+                    ? self::csv((string) $key, $value)
+                    : self::valueList((string) $key, $value);
                 continue;
             }
 
@@ -142,6 +159,66 @@ final class QueryBuilder
         }
 
         return implode(',', array_keys($items));
+    }
+
+    /**
+     * @param list<mixed> $values
+     */
+    private static function onlyIntegers(array $values): bool
+    {
+        foreach ($values as $item) {
+            if (!is_int($item)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * Filtr-lista zapisem tablicowym (`taxId[0]=a&taxId[1]=b`, API >= 2.30.0): wartości
+     * jako stringi, bez duplikatów, w kolejności wejścia.
+     *
+     * @param list<mixed> $values
+     *
+     * @return list<string>
+     *
+     * @throws InvalidFilterException
+     */
+    private static function valueList(string $key, array $values): array
+    {
+        if ($values === []) {
+            throw new InvalidFilterException(sprintf(
+                'Pusta lista w filtrze %s - zapytanie bez tego filtra zwróciłoby WSZYSTKIE rekordy. '
+                . 'Przy pustym zbiorze pomiń zapytanie albo sam filtr.',
+                $key,
+            ));
+        }
+
+        $items = [];
+        foreach ($values as $item) {
+            if (!is_int($item) && !(is_string($item) && trim($item) !== '')) {
+                throw new InvalidFilterException(sprintf(
+                    'Element listy w filtrze %s musi być liczbą całkowitą albo niepustym tekstem (%s). '
+                    . 'Brak wartości (CustomFieldFilter::NotSet) wyraża się osobnym zapytaniem, nie elementem listy.',
+                    $key,
+                    get_debug_type($item),
+                ));
+            }
+            $items[(string) $item] = true;
+        }
+
+        if (count($items) > self::MAX_LIST_VALUES) {
+            throw new InvalidFilterException(sprintf(
+                'Filtr %s przyjmuje najwyżej %d wartości na raz (podano %d różnych). '
+                . 'Podziel zbiór: array_chunk($values, QueryBuilder::MAX_LIST_VALUES).',
+                $key,
+                self::MAX_LIST_VALUES,
+                count($items),
+            ));
+        }
+
+        return array_map(strval(...), array_keys($items));
     }
 
     private static function scalar(string|int $key, mixed $value, bool $inCustomField): string

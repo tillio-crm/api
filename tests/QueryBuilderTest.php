@@ -82,10 +82,70 @@ final class QueryBuilderTest extends TestCase
         );
     }
 
-    public function testListFilterAcceptsNumericStrings(): void
+    public function testListWithStringsUsesArrayNotation(): void
     {
-        // Id z CSV albo bazy przychodzą często jako stringi - przechodzą bez rzutowania.
-        self::assertSame(['leadId' => '659,660'], QueryBuilder::build(['leadId' => ['659', 660]]));
+        // API 2.30.0: lista z tekstem idzie zapisem tablicowym - przecinek zostaje dla liczb.
+        // Id jako stringi też tak wychodzą (v2 sprawdzi je jako liczby).
+        self::assertSame(['leadId' => ['659', '660']], QueryBuilder::build(['leadId' => ['659', 660]]));
+    }
+
+    public function testTextListKeepsNumericLookingValuesAsText(): void
+    {
+        // NIP-y po przecinku dałyby v2 jeden tekst "a,b" i zero trafień bez błędu.
+        self::assertSame(
+            ['taxId' => ['5260250995', '1234567890']],
+            QueryBuilder::build(['taxId' => ['5260250995', '1234567890', '5260250995']]),
+        );
+    }
+
+    public function testTextListAllowsCommaInValue(): void
+    {
+        // SKU z przecinkiem: w zapisie tablicowym nic nie jest sklejane.
+        self::assertSame(['sku' => ['A,1', 'B']], QueryBuilder::build(['sku' => ['A,1', 'B']]));
+    }
+
+    public function testTextListIsEncodedAsIndexedArray(): void
+    {
+        self::assertSame(
+            'externalId%5B0%5D=op1_10023&externalId%5B1%5D=op1_10024',
+            http_build_query(QueryBuilder::build(['externalId' => ['op1_10023', 'op1_10024']])),
+        );
+    }
+
+    public function testTextListOverLimitThrows(): void
+    {
+        $this->expectException(InvalidFilterException::class);
+        $this->expectExceptionMessage('najwyżej 100');
+        QueryBuilder::build(['sku' => array_map(static fn (int $i): string => 'SKU-' . $i, range(1, QueryBuilder::MAX_LIST_VALUES + 1))]);
+    }
+
+    public function testTextListWithBlankElementThrows(): void
+    {
+        $this->expectException(InvalidFilterException::class);
+        $this->expectExceptionMessage('sku');
+        QueryBuilder::build(['sku' => ['A', ' ']]);
+    }
+
+    public function testCustomFieldListUsesArrayNotation(): void
+    {
+        self::assertSame(
+            ['customField' => ['contractor_str_1' => ['OPT-1', '5'], 'erp_id' => 'X']],
+            QueryBuilder::build(['customField' => ['contractor_str_1' => ['OPT-1', 5], 'erp_id' => 'X']]),
+        );
+    }
+
+    public function testEmptyCustomFieldListThrows(): void
+    {
+        // Dotąd pusta lista znikała z zapytania - i zwracało ono wszystkie rekordy.
+        $this->expectException(InvalidFilterException::class);
+        $this->expectExceptionMessage('customField[erp_id]');
+        QueryBuilder::build(['customField' => ['erp_id' => []]]);
+    }
+
+    public function testNotSetInsideCustomFieldListThrows(): void
+    {
+        $this->expectException(InvalidFilterException::class);
+        QueryBuilder::build(['customField' => ['erp_id' => ['A', CustomFieldFilter::NotSet]]]);
     }
 
     public function testListFilterOverLimitThrowsBeforeSending(): void
@@ -123,11 +183,12 @@ final class QueryBuilderTest extends TestCase
         QueryBuilder::build(['id' => [1, 2.5]]);
     }
 
-    public function testListElementWithCommaIsRejected(): void
+    public function testCommaListElementIsRejectedInInclude(): void
     {
-        // "1,2" w jednym elemencie rozjechałoby się z liczeniem limitu i duplikatów.
+        // W zapisie po przecinku "a,b" w jednym elemencie rozjechałoby się z liczeniem
+        // limitu i duplikatów.
         $this->expectException(InvalidFilterException::class);
-        QueryBuilder::build(['id' => ['1,2']]);
+        QueryBuilder::build(['include' => ['contractor,address']]);
     }
 
     public function testCustomFieldMapIsNotTreatedAsList(): void

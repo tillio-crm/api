@@ -6,6 +6,8 @@ namespace TillioCrm\Api\Resources;
 
 use TillioCrm\Api\Dto\Stock;
 use TillioCrm\Api\Dto\StockInput;
+use TillioCrm\Api\Dto\StockUpsertItem;
+use TillioCrm\Api\Dto\UpsertResult;
 use TillioCrm\Api\Page;
 
 /**
@@ -15,11 +17,18 @@ use TillioCrm\Api\Page;
  */
 final readonly class Stocks extends Resource
 {
+    /** Najwięcej par w jednej paczce {@see upsert()} - limit API. */
+    public const int UPSERT_MAX_ITEMS = 500;
+
     /**
      * `GET /v2/stocks` - strona listy.
      *
-     * Filtry (komplet wg kontraktu): `warehouseId`, `productId`,
+     * Filtry (komplet wg kontraktu): `warehouseId`, `productId`, `inStock`,
      * `sort`/`sortDir` (magazyn/produkt/ilość), `page`/`limit`.
+     *
+     * Od API 2.30.0 `['inStock' => true]` zostawia tylko pary ze stanem większym od zera,
+     * a każdy wiersz niesie nazwę i SKU produktu, jego `externalId` i nazwę magazynu
+     * ({@see Stock::$productName} i dalsze) - bez dociągania produktów osobno.
      *
      * @param array<string, mixed> $filters
      *
@@ -64,5 +73,34 @@ final readonly class Stocks extends Resource
         return Stock::fromArray(self::single(
             $this->client->put(sprintf('v2/warehouses/%d/stocks/%d', $warehouseId, $productId), self::payload($input)),
         ));
+    }
+
+    /**
+     * `POST /v2/stocks/upsert` - wiele stanów jednym żądaniem (API >= 2.30.0), ta sama
+     * droga co {@see update()}, tylko w pętli po stronie API. Kluczem jest para
+     * magazyn + produkt: brak wpisu = założenie (`created`), wpis jest = zapis (`updated`).
+     *
+     *     $result = $client->stocks()->upsert([
+     *         new StockUpsertItem(warehouseId: 1, productId: 235, quantity: '120'),
+     *         new StockUpsertItem(warehouseId: 1, productId: 236, quantity: '0'),
+     *     ]);
+     *     $result->failed();   // pary, które nie przeszły, z listą errors
+     *
+     * HTTP jest ZAWSZE 200 przy poprawnej kopercie - wynik per para w {@see UpsertResult}
+     * (`created|updated|failed`, w kolejności wejścia; przy sukcesie `quantity` po zapisie).
+     * Błąd jednej pary (np. nieistniejący produkt: `product.notFound` na `productId`) nie
+     * przerywa paczki. Najwyżej {@see self::UPSERT_MAX_ITEMS} par; większy zbiór dziel
+     * `array_chunk()` i scalaj wyniki `merge($next->withIndexOffset($offset))`.
+     *
+     * @param list<StockUpsertItem|array<string, mixed>> $items
+     */
+    public function upsert(array $items): UpsertResult
+    {
+        $rows = [];
+        foreach ($items as $item) {
+            $rows[] = self::payload($item);
+        }
+
+        return UpsertResult::fromResponse($this->client->post('v2/stocks/upsert', ['items' => $rows]));
     }
 }

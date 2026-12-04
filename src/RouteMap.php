@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace TillioCrm\Api;
 
 /**
- * KOMPLETNA mapa tras API v2 (278 tras, kontrakt 2.29.0) na metody SDK -
+ * KOMPLETNA mapa tras API v2 (285 tras, kontrakt 2.30.0) na metody SDK -
  * kręgosłup gwarancji
  * pokrycia 100% tras. Test `RouteCoverageTest` pilnuje, żeby każdy wpis
  * wskazywał istniejącą, publiczną metodę, a po pobraniu specyfikacji instancji
@@ -62,6 +62,7 @@ final class RouteMap
         'POST /v2/products' => self::R . 'Products::create',
         'GET /v2/products/{id}' => self::R . 'Products::get',
         'PUT /v2/products/{id}' => self::R . 'Products::update',
+        'POST /v2/products/upsert' => self::R . 'Products::upsert',
         'GET /v2/product/groups' => self::R . 'ProductGroups::list',
         'POST /v2/product/groups' => self::R . 'ProductGroups::create',
         'GET /v2/product/groups/{id}' => self::R . 'ProductGroups::get',
@@ -72,9 +73,11 @@ final class RouteMap
         'PUT /v2/warehouses/{id}' => self::R . 'Warehouses::update',
         'GET /v2/stocks' => self::R . 'Stocks::list',
         'PUT /v2/warehouses/{warehouseId}/stocks/{productId}' => self::R . 'Stocks::update',
+        'POST /v2/stocks/upsert' => self::R . 'Stocks::upsert',
         'GET /v2/orders' => self::R . 'Orders::list',
         'GET /v2/orders/{id}' => self::R . 'Orders::get',
         'PUT /v2/orders/{id}' => self::R . 'Orders::update',
+        'POST /v2/orders/upsert' => self::R . 'Orders::upsert',
         'POST /v2/contractors/{contractorId}/orders' => self::R . 'Orders::create',
 
         // --- Notatki + załączniki (upload multipart) -------------------------------
@@ -82,6 +85,7 @@ final class RouteMap
         'GET /v2/notes/{id}' => self::R . 'Notes::get',
         'PUT /v2/notes/{id}' => self::R . 'Notes::update',
         'POST /v2/contractors/{contractorId}/notes' => self::R . 'Notes::create',
+        'POST /v2/notes/batch' => self::R . 'Notes::createBatch',
         'GET /v2/notes/{id}/attachments' => self::R . 'Notes::attachments',
         'POST /v2/notes/{id}/attachments' => self::R . 'Notes::addAttachment',
         'POST /v2/note/templates' => self::R . 'Notes::createTemplate',
@@ -357,6 +361,9 @@ final class RouteMap
         // Zapis powodów wygranej i przegranej szansy (>= 2.23.0).
         'POST /v2/pipeline/status-change-reasons' => self::R . 'Dictionaries::createPipelineStatusChangeReason',
         'PUT /v2/pipeline/status-change-reasons/{id}' => self::R . 'Dictionaries::updatePipelineStatusChangeReason',
+        'GET /v2/product/measures' => self::R . 'Dictionaries::productMeasures',
+        'POST /v2/product/measures' => self::R . 'Dictionaries::createProductMeasure',
+        'PUT /v2/product/measures/{id}' => self::R . 'Dictionaries::updateProductMeasure',
         'GET /v2/currencies' => self::R . 'Dictionaries::currencies',
     ];
 }

@@ -129,12 +129,12 @@ Każdy zasób to jawna metoda fasady (IDE i analiza statyczna widzą typy):
 |---|---|---|
 | `contractors()` | kartoteki kontrahentów + adresy + upsert | [docs/examples/contractors.md](docs/examples/contractors.md) |
 | `contacts()` | osoby kontaktowe + upsert | [docs/examples/contacts.md](docs/examples/contacts.md) |
-| `products()` | produkty | [docs/examples/products.md](docs/examples/products.md) |
+| `products()` | produkty + upsert | [docs/examples/products.md](docs/examples/products.md) |
 | `productGroups()` | grupy produktów (drzewo) | [docs/examples/product-groups.md](docs/examples/product-groups.md) |
 | `warehouses()` | magazyny | [docs/examples/warehouses.md](docs/examples/warehouses.md) |
-| `stocks()` | stany magazynowe (para magazyn/produkt) | [docs/examples/stocks.md](docs/examples/stocks.md) |
-| `orders()` | zamówienia z pozycjami | [docs/examples/orders.md](docs/examples/orders.md) |
-| `notes()` | notatki + załączniki + szablony | [docs/examples/notes.md](docs/examples/notes.md) |
+| `stocks()` | stany magazynowe (para magazyn/produkt) + zapis zbiorczy | [docs/examples/stocks.md](docs/examples/stocks.md) |
+| `orders()` | zamówienia z pozycjami + upsert | [docs/examples/orders.md](docs/examples/orders.md) |
+| `notes()` | notatki + załączniki + szablony + paczka notatek | [docs/examples/notes.md](docs/examples/notes.md) |
 | `tickets()` | zgłoszenia + wątki wiadomości | [docs/examples/tickets.md](docs/examples/tickets.md) |
 | `leads()` | leady | [docs/examples/leads.md](docs/examples/leads.md) |
 | `tasks()` | zadania + komentarze + załączniki + szablony | [docs/examples/tasks.md](docs/examples/tasks.md) |
@@ -260,9 +260,15 @@ Kluczowe zachowania:
 - **Strażnik lokalny**: każde pole wskazane w `duplicateCheck` musi mieć wartość
   w payloadzie. Bez tego API pominęłoby warunek z samym ostrzeżeniem i założyło
   duplikat - SDK rzuca `IncompleteDuplicateCheckException`, zanim żądanie wyjdzie.
-- **Upsert** (`contractors()->upsert()`, `contacts()->upsert()`): HTTP jest
-  ZAWSZE 200, wynik per item w `UpsertResult` - sprawdzaj `hasFailures()`,
-  kod HTTP nie powie Ci nic.
+- **Upsert i paczki** (`contractors()->upsert()`, `contacts()->upsert()`,
+  `leads()->upsert()`, od API 2.30.0 także `products()->upsert()`, `orders()->upsert()`,
+  `stocks()->upsert()` i `notes()->createBatch()`): HTTP jest ZAWSZE 200, wynik per
+  item w `UpsertResult` - sprawdzaj `hasFailures()`, kod HTTP nie powie Ci nic. Limit
+  pozycji na paczkę mają stałe `UPSERT_MAX_ITEMS` / `BATCH_MAX_ITEMS` zasobów; większy
+  zbiór dziel `array_chunk()` i scalaj `$result->merge($next->withIndexOffset($offset))`.
+- **Paczka kluczy w filtrze** (API >= 2.30.0): `['taxId' => ['5260250995', '1234567890']]`
+  albo `['customField' => ['erp_id' => ['A', 'B']]]` - rekord pasuje, gdy ma którąkolwiek
+  z wartości (do 100). Wartości tekstowe (NIP, SKU) podawaj jako stringi.
 - **Fallback tablicowy**: metody zapisu przyjmują `Input|array`. Tablica to
   jedyna droga wysłania JAWNEGO nulla (czyszczenie pola, np. `externalId`)
   i pól, których DTO jeszcze nie zna.
@@ -471,7 +477,7 @@ vendor/bin/phpunit
 vendor/bin/phpstan analyse --memory-limit=1G
 ```
 
-Zestaw zawiera test kontraktowy (`RouteCoverageTest` - każda z 278 tras mapy
+Zestaw zawiera test kontraktowy (`RouteCoverageTest` - każda z 285 tras mapy
 wskazuje istniejącą metodę SDK; pełne porównanie 1:1 ze specyfikacją instancji
 włączysz, pobierając `GET /v2/openapi.json` i ustawiając `TILLIO_OPENAPI_FILE`)
 oraz test przenośności (zero zależności spoza `TillioCrm\Api` w `src/`).
@@ -498,6 +504,8 @@ if (version_compare($client->health()['version'], '2.27.0', '>=')) {
 
 | API od | Co dochodzi |
 |---|---|
+| **2.31.0** | pola niestandardowe produktu: `customFields()->list('product')`, `create()` z `entity: 'product'` i `assignedTo` = grupy produktów, `ProductInput::$customField` w `products()->create()`, `update()` i `upsert()` (wymaga CRM z polami produktów, starszy = 501) |
+| **2.30.0** | zapisy zbiorcze: `products()->upsert()`, `orders()->upsert()`, `stocks()->upsert()`, `notes()->createBatch()`; filtr listą wartości dla filtrów tekstowych i `customField` (`['taxId' => ['...', '...']]`); stany z opisem pary (`Stock::$productName`, `$sku`, `$productExternalId`, `$warehouseName`) i filtr `inStock`; `includeSubgroups` w `products()->list()`; jednostki miary (`dictionaries()->productMeasures()`, `createProductMeasure()`, `updateProductMeasure()`); dostęp do pola niestandardowego (`customFields()->setEditableBy()`, `CustomFieldUpdateInput::$editableBy`); czyszczenie ceny produktu (`products()->update($id, ['price' => null])`) |
 | **2.29.0** | dokument z generatora jako edytowalny .docx (`generatedDocuments()->downloadDocx()`, `waitForDocx()`, `GeneratedDocument::$docxUrl`); generowanie dokumentu bez czekania (`createAsync()`, `waitForGeneration()`, `generationStatus()`) |
 | **2.28.0** | praca w imieniu użytkownika: `asUser()`, `readAs()`, `writeAs()`, `ApiResponse::readAsApplied()`, `whoami()['readAsUserId']` |
 | **2.27.0** | usługi i produkty szansy (`include=services,products`); własny znacznik dokumentu i ochrona przed duplikatem przy generowaniu (`GeneratedDocumentInput::$externalId`); stronicowana lista dokumentów (`generatedDocuments()->listPage()`, `iterate()`); odświeżenie kontrahenta z GUS (`contractors()->update()` z `taxIdLookup`) |

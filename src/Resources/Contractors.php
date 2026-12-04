@@ -44,6 +44,12 @@ final readonly class Contractors extends Resource
      * od `activeOpportunitiesCount` z hurtowni; API >= 2.24.0), `sort`/`sortDir`,
      * `page`/`limit`.
      *
+     * Paczka kluczy jednym zapytaniem (API >= 2.30.0): filtry dokładne i `customField`
+     * przyjmują listę do 100 wartości, rekord pasuje, gdy ma którąkolwiek z nich -
+     * `['taxId' => ['5260250995', '1234567890']]`,
+     * `['customField' => ['contractor_str_1' => ['OPT-1', 'OPT-2']]]`. NIP podawaj jako
+     * string (patrz {@see \TillioCrm\Api\QueryBuilder}).
+     *
      * @param array<string, mixed> $filters
      *
      * @return Page<Contractor>

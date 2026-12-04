@@ -77,8 +77,9 @@ final readonly class CustomFields extends Resource
      * API 2.14.0 napis "false" albo 1/0 to 422, wcześniej napis był brany za zgodę).
      * Od API 2.17.0 `assignedTo` nie jest wymagane, o ile jest `options`; input bez
      * obu to 422 `body.required`, a `assignedTo` przy encji bez podtypów - 422.
-     * Typu, wymagalności i uprawnień pola nie da się zmienić - pole z błędną
-     * definicją trzeba założyć od nowa.
+     * Typu i wymagalności pola nie da się zmienić - pole z błędną definicją trzeba
+     * założyć od nowa. Dostęp do pola (`editableBy`) zmienia od API 2.30.0
+     * {@see setEditableBy()} albo `editableBy` w input.
      *
      * Od API 2.18.0 także `config` - link pola URL (`anchor`, `target`); samą zmianę
      * linku robi wygodniej {@see updateLink()}.
@@ -89,11 +90,11 @@ final readonly class CustomFields extends Resource
      *
      * Odpowiedź w `WriteResult::$data`: `key`, `name` (od API 2.23.0), `assignedTo` (tylko encje
      * z podtypami), `options` (tylko SELECT/MULTISELECT, od API 2.17.0) i `config`
-     * (tylko pola URL, od API 2.18.0) - typowany widok:
+     * (tylko pola URL, od API 2.18.0), `editableBy` (od API 2.30.0) - typowany widok:
      * `CustomFieldUpdateResult::fromArray($result->data)`.
      * `WriteResult::$id` jest tu zawsze null (definicję adresuje klucz).
      *
-     * @param CustomFieldUpdateInput|array{assignedTo?: list<int>|'all', allowUnassign?: bool, options?: list<string|array{name: string, color?: string, value?: int}>, config?: array{anchor?: string|null, target?: string}, name?: string} $input
+     * @param CustomFieldUpdateInput|array{assignedTo?: list<int>|'all', allowUnassign?: bool, options?: list<string|array{name: string, color?: string, value?: int}>, config?: array{anchor?: string|null, target?: string}, name?: string, editableBy?: array<string, list<int>>|null} $input
      */
     public function update(string $entity, string $key, CustomFieldUpdateInput|array $input): WriteResult
     {
@@ -163,6 +164,32 @@ final readonly class CustomFields extends Resource
         return CustomFieldUpdateResult::fromArray(self::single($this->client->put(
             self::fieldPath($entity, $key),
             (new CustomFieldUpdateInput(config: $config))->toArray(),
+        )));
+    }
+
+    /**
+     * `PUT /v2/{entity}/custom-fields/{key}` z samym `editableBy` - kto widzi i zmienia
+     * pole (API >= 2.30.0). Lista jest KOMPLETNA i docelowa; null albo `[]` zdejmuje
+     * ograniczenie.
+     *
+     *     $field = $client->customFields()->setEditableBy('contractor', 'contractor_str_4',
+     *         ['userIds' => [61190, 24]],
+     *     );
+     *     $field->editableBy;   // dostęp po zapisie
+     *
+     * Zostaw na liście użytkownika klucza API - bez niego integracja straci zapis wartości
+     * pola. Wymaga klucza API superadmina. Odczyt i edycja pola mają w CRM jedną listę;
+     * osobnej listy samego odczytu jeszcze nie ma.
+     *
+     * @param array{userIds?: list<int>, departmentIds?: list<int>, groupIds?: list<int>}|null $editableBy
+     *
+     * @return CustomFieldUpdateResult dostęp po zapisie (`editableBy`)
+     */
+    public function setEditableBy(string $entity, string $key, ?array $editableBy): CustomFieldUpdateResult
+    {
+        return CustomFieldUpdateResult::fromArray(self::single($this->client->put(
+            self::fieldPath($entity, $key),
+            (new CustomFieldUpdateInput(editableBy: $editableBy ?? []))->toArray(),
         )));
     }
 

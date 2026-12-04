@@ -5,6 +5,63 @@ z perspektywy konsumenta SDK; wpisy grupowane per wydanie (przy 0.1.0 wszystko
 jest nowe, od kolejnych wydań sekcje Dodane/Zmienione/Naprawione).
 Wersjonowanie: semver (przed 1.0.0 zmiany łamiące = minor).
 
+## [Unreleased]
+
+Dostosowanie do kontraktu API 2.30.0 i 2.31.0: zapisy zbiorcze dla integracji z ERP (produkty,
+zamówienia, stany, notatki), wyszukiwanie paczką wartości, jednostki miary, dostęp do
+pola niestandardowego i pola niestandardowe produktu. Przybyło siedem tras (285 z 285).
+
+### Dodane (API 2.31.0)
+- Pola niestandardowe produktu: `ProductInput::$customField` (klucz => wartość, klucze
+  z `customFields()->list('product')`) w `products()->create()`, `update()` i `upsert()`.
+  Definicje zakłada `customFields()->create()` z `entity: 'product'` i `assignedTo` = id grup
+  produktów. Wymaga wersji CRM z polami produktów; starsza odpowiada 501
+  `feature.notSupportedByCrmVersion`.
+
+### Dodane
+- Zapis zbiorczy produktów (API >= 2.30.0): `products()->upsert($items, $options)` -
+  do 100 produktów; znaleziony po kluczu z `duplicateCheck` (domyślnie `externalId`,
+  `sku`, `ean`) jest aktualizowany, nieznaleziony zakładany. Strażnik
+  `IncompleteDuplicateCheckException` działa jak przy kontrahentach.
+- Zapis zbiorczy zamówień z pozycjami (API >= 2.30.0): `orders()->upsert($items, $options)`
+  z nowym DTO `OrderUpsertItem` (kontrahent + `OrderInput`), do 50 zamówień; klucz
+  `duplicateCheck` domyślnie `['number']`, także `foreignNumber` i `custom:<klucz>`.
+- Zapis zbiorczy stanów magazynowych (API >= 2.30.0): `stocks()->upsert($items)` z nowym
+  DTO `StockUpsertItem` (magazyn, produkt, `quantity` albo `adjustBy`), do 500 par.
+- Paczka notatek pod wieloma rekordami (API >= 2.30.0): `notes()->createBatch($items)`
+  z nowym DTO `NoteBatchItem` (`forContractor()`, `forContact()`, `forLead()`,
+  `forPipelineItem()`), do 100 notatek.
+- Stałe limitów paczek: `Products::UPSERT_MAX_ITEMS`, `Orders::UPSERT_MAX_ITEMS`,
+  `Stocks::UPSERT_MAX_ITEMS`, `Notes::BATCH_MAX_ITEMS`.
+- Jednostki miary (API >= 2.30.0): `dictionaries()->productMeasures()`,
+  `createProductMeasure()`, `updateProductMeasure()`.
+- Stany z opisem pary (API >= 2.30.0): `Stock::$productName`, `$sku`,
+  `$productExternalId`, `$warehouseName` oraz filtr `inStock` w `stocks()->list()`.
+- `includeSubgroups` w `products()->list()` (API >= 2.30.0): produkty z grupy
+  i wszystkich jej podgrup.
+- Dostęp do pola niestandardowego (API >= 2.30.0): `customFields()->setEditableBy()`,
+  `CustomFieldUpdateInput::$editableBy`, `CustomFieldUpdateResult::$editableBy`
+  i `hasEditableBy()`.
+- Wyszukiwanie paczką wartości (API >= 2.30.0): lista tekstów w filtrze dokładnym
+  (`['taxId' => ['5260250995', '1234567890']]`, `sku`, `externalId`...) i lista
+  w `customField` wychodzą zapisem tablicowym `taxId[0]=...&taxId[1]=...`; rekord
+  pasuje, gdy ma którąkolwiek z wartości.
+
+### Zmienione
+- Lista ze stringami w filtrze (także id podane jako tekst, np. `['leadId' => ['659']]`)
+  wychodzi zapisem tablicowym zamiast po przecinku. Dotąd lista NIP-ów czy SKU
+  sklejała się w jeden tekst `a,b` i API nie znajdowało niczego, bez błędu. Instancja
+  starsza niż 2.30.0 odrzuci zapis tablicowy błędem 400 - tam id podawaj jako liczby
+  (`int`), te nadal wychodzą po przecinku jak od 0.5.0.
+- Pusta lista w `customField` rzuca `InvalidFilterException` zamiast cicho znikać
+  z zapytania (zapytanie bez filtra zwracało wszystkie rekordy).
+
+### Dokumentacja
+- `products()->update()`: wyczyszczenie ceny tablicą `['price' => null]` (API >= 2.30.0).
+- `CustomFieldInput`: pole założone bez użytkownika klucza w `editableBy` naprawisz od
+  API 2.30.0 przez `setEditableBy()`.
+- README: tabela „Funkcje a wersja API” z wierszem 2.30.0, opis paczek i filtrów-list.
+
 ## [0.14.0] - 2026-12-03
 
 Praca w imieniu użytkownika działa także w trybie proxy: platforma tillio-apps od

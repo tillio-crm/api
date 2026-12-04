@@ -44,3 +44,31 @@ $client->orders()->update($order->id, new OrderInput(
     ],
 ));
 ```
+
+## Zapis zbiorczy (API >= 2.30.0)
+
+```php
+use TillioCrm\Api\Dto\OrderInput;
+use TillioCrm\Api\Dto\OrderProductInput;
+use TillioCrm\Api\Dto\OrderUpsertItem;
+use TillioCrm\Api\Dto\WriteOptions;
+
+// Do 50 zamówień. Znalezione po numerze jest aktualizowane jak w update():
+// products = PEŁNY stan pozycji, więc wysyłaj komplet pozycji dokumentu z ERP.
+$result = $client->orders()->upsert(
+    [
+        new OrderUpsertItem(950301, new OrderInput(
+            number: 'RO/12/2026',
+            orderDate: '2026-12-03',
+            currency: 'PLN',
+            products: [new OrderProductInput(productId: 1963, quantity: '2', price: '12.50', taxRate: '23')],
+        )),
+    ],
+    new WriteOptions(duplicateCheck: ['number']),   // albo ['foreignNumber'], ['custom:order_str_1']
+);
+foreach ($result->failed() as $row) {
+    // order.ambiguousMatch - numer pasuje do kilku zamówień,
+    // order.contractorMismatch - zamówienie o tym numerze ma innego kontrahenta
+    $row['errors'];
+}
+```

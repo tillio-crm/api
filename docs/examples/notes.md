@@ -62,3 +62,20 @@ $template = $client->notes()->createTemplate(new NoteTemplateInput(
 ));
 $template->alias;    // znormalizowany, np. !rozmowa_tel
 ```
+
+## Paczka notatek pod wieloma rekordami (API >= 2.30.0)
+
+```php
+use TillioCrm\Api\Dto\NoteBatchItem;
+use TillioCrm\Api\Dto\NoteInput;
+
+// Do 100 notatek jednym żądaniem, każda pod swoim rekordem
+$result = $client->notes()->createBatch([
+    NoteBatchItem::forContractor(950301, new NoteInput(noteTypeId: 1, title: 'Synchronizacja z Optima', body: '<p>Kod OPT-8123</p>')),
+    NoteBatchItem::forContact(3921, new NoteInput(noteTypeId: 1, title: 'Rozmowa')),
+    NoteBatchItem::forLead(1509, new NoteInput(noteTypeId: 1, title: 'Pierwszy kontakt')),
+    NoteBatchItem::forPipelineItem(77, new NoteInput(noteTypeId: 1, title: 'Oferta wysłana')),
+]);
+$result->createdCount();
+$result->failed();   // np. nieistniejący rekord - błąd na polu wskazania (contractorId...)
+```

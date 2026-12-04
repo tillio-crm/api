@@ -7,13 +7,14 @@ namespace TillioCrm\Api\Dto;
 /**
  * Zmiana istniejącego pola niestandardowego (`PUT /v2/{entity}/custom-fields/{key}`,
  * `customFields()->update()`): przypisania do podtypów rekordów, dopisanie i zmiana
- * nazwy opcji selecta, link pola URL i etykieta pola - osobno albo razem w jednym
- * żądaniu. Potrzebne jest `assignedTo`, `options`, `config` albo `name`; input bez
- * żadnego z nich to 422 `body.required` (od API 2.17.0, wcześniej `assignedTo` było
- * zawsze wymagane; `config` od API 2.18.0, `name` od API 2.23.0).
+ * nazwy opcji selecta, link pola URL, etykieta pola i dostęp do pola - osobno albo razem
+ * w jednym żądaniu. Potrzebne jest `assignedTo`, `options`, `config`, `name` albo
+ * `editableBy`; input bez żadnego z nich to 422 `body.required` (od API 2.17.0, wcześniej
+ * `assignedTo` było zawsze wymagane; `config` od API 2.18.0, `name` od API 2.23.0,
+ * `editableBy` od API 2.30.0).
  *
- * Pozostałych własności pola (typ, wymagalność, `editableBy`, formatowanie liczb)
- * API nie zmienia - to operacje w panelu CRM. Usuwania ani wyłączania opcji API nie
+ * Pozostałych własności pola (typ, wymagalność, formatowanie liczb) API nie zmienia -
+ * to operacje w panelu CRM. Usuwania ani wyłączania opcji API nie
  * ma. Wymaga klucza API superadmina.
  */
 final readonly class CustomFieldUpdateInput implements Arrayable
@@ -52,6 +53,14 @@ final readonly class CustomFieldUpdateInput implements Arrayable
      * @param string|null                              $name          nowa etykieta pola (unikalna w encji, do 128
      *                                                                znaków; API >= 2.23.0). Klucz pola i wartości
      *                                                                w rekordach się nie zmieniają
+     * @param array{userIds?: list<int>, departmentIds?: list<int>, groupIds?: list<int>}|null $editableBy
+     *                                                                kto widzi i zmienia pole (API >= 2.30.0) -
+     *                                                                KOMPLETNA lista docelowa w kształcie z
+     *                                                                {@see CustomFieldInput::$editableBy}; `[]` zdejmuje
+     *                                                                ograniczenie (null = nie wysyłaj). Zostaw na liście
+     *                                                                użytkownika klucza API, inaczej integracja straci
+     *                                                                zapis wartości pola. Zły kształt (płaska lista,
+     *                                                                nieznany klucz) to 422 na `editableBy`
      */
     public function __construct(
         public array|string|null $assignedTo = null,
@@ -59,6 +68,7 @@ final readonly class CustomFieldUpdateInput implements Arrayable
         public ?array $options = null,
         public ?array $config = null,
         public ?string $name = null,
+        public ?array $editableBy = null,
     ) {
     }
 
@@ -70,6 +80,7 @@ final readonly class CustomFieldUpdateInput implements Arrayable
             'options' => $this->options === null ? null : CustomFieldOptionInput::listPayload($this->options),
             'config' => $this->config,
             'name' => $this->name,
+            'editableBy' => $this->editableBy,
         ]);
     }
 }

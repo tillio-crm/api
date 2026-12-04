@@ -6,16 +6,22 @@ namespace TillioCrm\Api\Resources;
 
 use TillioCrm\Api\Dto\Order;
 use TillioCrm\Api\Dto\OrderInput;
+use TillioCrm\Api\Dto\OrderUpsertItem;
+use TillioCrm\Api\Dto\UpsertResult;
+use TillioCrm\Api\Dto\WriteOptions;
 use TillioCrm\Api\Dto\WriteResult;
 use TillioCrm\Api\Page;
 
 /**
  * Zamówienia. Tworzenie jest podpięte pod kartotekę
- * (`POST /v2/contractors/{contractorId}/orders`); zamówienia nie podlegają
- * wstecznej edycji pozycji - `update()` zmienia metadane (status, daty, notatkę).
+ * (`POST /v2/contractors/{contractorId}/orders`); `update()` zmienia nagłówek
+ * i pozycje (pełny stan `products`), `upsert()` robi jedno albo drugie paczką.
  */
 final readonly class Orders extends Resource
 {
+    /** Najwięcej zamówień w jednej paczce {@see upsert()} - limit API. */
+    public const int UPSERT_MAX_ITEMS = 50;
+
     /**
      * `GET /v2/orders` - strona listy.
      *
@@ -89,5 +95,45 @@ final readonly class Orders extends Resource
     public function update(int $id, OrderInput|array $input): WriteResult
     {
         return WriteResult::fromResponse($this->client->put('v2/orders/' . $id, self::payload($input)), 'orderId');
+    }
+
+    /**
+     * `POST /v2/orders/upsert` - zapis zbiorczy zamówień z pozycjami do
+     * {@see self::UPSERT_MAX_ITEMS} na paczkę (API >= 2.30.0), np. import dokumentów z ERP.
+     * Dla każdej pozycji API szuka istniejącego zamówienia po kluczach z `duplicateCheck`
+     * (domyślnie `['number']`; także `foreignNumber` i `custom:<klucz>` - pole niestandardowe
+     * zamówienia typu INT/STR/VARCHAR, np. id dokumentu w ERP):
+     * nieznalezione jest zakładane jak w {@see create()} (wymagane `products`), znalezione
+     * aktualizowane jak w {@see update()} - `products` to PEŁNY stan pozycji, więc wysyłaj
+     * komplet pozycji dokumentu.
+     *
+     *     $result = $client->orders()->upsert(
+     *         [new OrderUpsertItem(950301, new OrderInput(number: 'RO/12/2026', products: [...]))],
+     *         new WriteOptions(duplicateCheck: ['number']),
+     *     );
+     *
+     * Bez zgadywania: pozycja bez wartości dla żadnego klucza (`body.duplicateCheckUnusable`),
+     * klucz pasujący do kilku zamówień (`order.ambiguousMatch`) albo do zamówienia innego
+     * kontrahenta (`order.contractorMismatch`) dostaje `failed`. HTTP jest ZAWSZE 200 przy
+     * poprawnej kopercie - wynik per pozycja w {@see UpsertResult} (`created|updated|failed`,
+     * `orderId`, `matchedBy`); każde zamówienie zapisuje się osobno.
+     *
+     * @param list<OrderUpsertItem|array<string, mixed>> $items
+     * @param WriteOptions|array<string, mixed>          $options `duplicateCheck`, `requireDuplicateCheck`
+     *
+     * @throws \TillioCrm\Api\Exception\IncompleteDuplicateCheckException zanim żądanie
+     *                                                                    wyjdzie - pozycja z kluczem duplicateCheck bez wartości
+     */
+    public function upsert(array $items, WriteOptions|array $options = []): UpsertResult
+    {
+        $opts = self::payload($options);
+        $rows = [];
+        foreach ($items as $item) {
+            $row = self::payload($item);
+            self::assertDuplicateCheckUsable($row + $opts);
+            $rows[] = $row;
+        }
+
+        return UpsertResult::fromResponse($this->client->post('v2/orders/upsert', ['items' => $rows] + $opts));
     }
 }

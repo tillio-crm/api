@@ -6,13 +6,14 @@ namespace TillioCrm\Api\Dto;
 
 /**
  * Produkt (odczyt). `price`/`taxRate` to STRINGI dziesiętne - patrz {@see Cast}.
- * UWAGA: produkty NIE mają pól niestandardowych w API (filtr `customField`
- * zwraca 400) - `customField` bywa pustą mapą; do integracji służy `externalId`.
+ * Pola niestandardowe produktu (`customField`, definicje w `customFields()->list('product')`)
+ * są od API 2.31.0 i tylko na wersji CRM, która je ma; na starszej `customField` jest pustą
+ * mapą. Kluczem integracji jest `externalId`.
  */
 final readonly class Product
 {
     /**
-     * @param array<string, mixed> $customField wartości pól niestandardowych (zwykle puste)
+     * @param array<string, mixed> $customField wartości pól niestandardowych (puste na CRM bez pól produktów)
      * @param array<string, mixed> $raw         pełny rekord z API
      */
     public function __construct(

@@ -12,6 +12,8 @@ namespace TillioCrm\Api\Dto;
  * `null` znaczy "nie dotyczy tego pola", nie "puste": `assignedTo` przychodzi tylko dla
  * encji z podtypami (note, ticket, service, lead, pipeline), `options` tylko dla pól
  * SELECT i MULTISELECT (od API 2.17.0), `config` tylko dla pól URL (od API 2.18.0).
+ * `editableBy` (od API 2.30.0) to wyjątek: null znaczy tam "bez ograniczeń" albo starszą
+ * instancję - rozróżnisz je przez {@see hasEditableBy()}.
  */
 final readonly class CustomFieldUpdateResult
 {
@@ -26,6 +28,9 @@ final readonly class CustomFieldUpdateResult
      * @param array<string, mixed>         $raw        pełne `data` odpowiedzi
      * @param string|null                  $name       etykieta pola po zapisie (od API 2.23.0;
      *                                                 starsza instancja jej nie zwraca - null)
+     * @param array<string, mixed>|null    $editableBy dostęp do pola po zapisie `{userIds, departmentIds,
+     *                                                 groupIds}` (od API 2.30.0); null = bez ograniczeń
+     *                                                 albo instancja, która go nie zwraca
      */
     public function __construct(
         public string $key,
@@ -34,6 +39,7 @@ final readonly class CustomFieldUpdateResult
         public ?array $config,
         public array $raw = [],
         public ?string $name = null,
+        public ?array $editableBy = null,
     ) {
     }
 
@@ -51,7 +57,17 @@ final readonly class CustomFieldUpdateResult
             config: Cast::mapOrNull($row['config'] ?? null),
             raw: $row,
             name: Cast::string($row['name'] ?? null),
+            editableBy: Cast::mapOrNull($row['editableBy'] ?? null),
         );
+    }
+
+    /**
+     * Czy odpowiedź niesie `editableBy` (API >= 2.30.0). Przy true null w {@see $editableBy}
+     * znaczy "pole bez ograniczeń", przy false - instancję, która dostępu nie zwraca.
+     */
+    public function hasEditableBy(): bool
+    {
+        return array_key_exists('editableBy', $this->raw);
     }
 
     /** Tekst linku pola URL po zapisie (pusty = CRM pokazuje sam adres); null przy polu innego typu. */

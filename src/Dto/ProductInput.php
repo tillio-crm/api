@@ -15,8 +15,12 @@ namespace TillioCrm\Api\Dto;
 final readonly class ProductInput implements Arrayable
 {
     /**
-     * @param string|null $createdAt     data utworzenia przy imporcie historycznym
-     * @param int|null    $creatorUserId tylko przy tworzeniu (import historii)
+     * @param string|null                $createdAt     data utworzenia przy imporcie historycznym
+     * @param int|null                   $creatorUserId tylko przy tworzeniu (import historii)
+     * @param array<string, mixed>|null  $customField   pola niestandardowe produktu: klucz => wartość
+     *                                                  (klucze z `customFields()->list('product')`), API >= 2.31.0.
+     *                                                  Pole musi być przypisane do grupy produktu (inaczej 422
+     *                                                  `body.customFieldNotAssigned`); CRM bez pól produktów = 501.
      */
     public function __construct(
         public ?string $name = null,
@@ -32,6 +36,7 @@ final readonly class ProductInput implements Arrayable
         public ?int $status = null,
         public ?string $createdAt = null,
         public ?int $creatorUserId = null,
+        public ?array $customField = null,
     ) {
     }
 
@@ -51,6 +56,7 @@ final readonly class ProductInput implements Arrayable
             'status' => $this->status,
             'createdAt' => $this->createdAt,
             'creatorUserId' => $this->creatorUserId,
+            'customField' => $this->customField,
         ]);
     }
 }

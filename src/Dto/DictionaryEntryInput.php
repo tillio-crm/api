@@ -17,6 +17,7 @@ namespace TillioCrm\Api\Dto;
  *  - statusy projektów: `name`, `color`, `order`, `isDefault`, `passTasks`,
  *  - tagi zadań: `name` (CRM sam doda `#`), `color`, `order`,
  *  - działy: `name`, `order`,
+ *  - jednostki miary: `name`, `active` (API >= 2.30.0),
  *  - terminy płatności: `days`, `isDefault`, `order`, `active`.
  */
 final readonly class DictionaryEntryInput implements Arrayable
