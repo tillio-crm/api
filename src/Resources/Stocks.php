@@ -17,7 +17,7 @@ use TillioCrm\Api\Page;
  */
 final readonly class Stocks extends Resource
 {
-    /** Najwięcej par w jednej paczce {@see upsert()} - limit API. */
+    /** Najwięcej par w jednej paczce {@see upsert()} bezpieczne od API 2.30.0; API >= 2.33.0 przyjmuje do 1000. */
     public const int UPSERT_MAX_ITEMS = 500;
 
     /**

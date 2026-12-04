@@ -17,7 +17,7 @@ use TillioCrm\Api\Page;
  */
 final readonly class Products extends Resource
 {
-    /** Najwięcej produktów w jednej paczce {@see upsert()} - limit API. */
+    /** Najwięcej produktów w jednej paczce {@see upsert()} bezpieczne od API 2.30.0; API >= 2.33.0 przyjmuje do 500. */
     public const int UPSERT_MAX_ITEMS = 100;
 
     /**

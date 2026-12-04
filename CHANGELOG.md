@@ -13,6 +13,11 @@ Wersjonowanie: semver (przed 1.0.0 zmiany łamiące = minor).
   `contractor.taxIdTypeNotUnique` (gdy w CRM włączona unikalność NIP-u). `upsert()` typu
   nie zmienia.
 
+### Dodane (API 2.33.0)
+- Większe paczki po stronie API: `products()->upsert()` do 500 pozycji, `stocks()->upsert()` do 1000.
+  Stałe `Products::UPSERT_MAX_ITEMS` (100) i `Stocks::UPSERT_MAX_ITEMS` (500) zostają na wartościach
+  bezpiecznych od API 2.30.0.
+
 ## [0.15.0] - 2026-12-04
 
 Dostosowanie do kontraktu API 2.30.0 i 2.31.0: zapisy zbiorcze dla integracji z ERP (produkty,
