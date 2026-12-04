@@ -110,6 +110,11 @@ final readonly class Contractors extends Resource
      * (pola pominięte zostają bez zmian). Jawny null (czyszczenie pola,
      * np. `externalId`) wymaga fallbacku tablicowego.
      *
+     * Typ kontrahenta (`contractorTypeId`) zmienia się od API 2.32.0 (wcześniej 422
+     * `body.fieldNotUpdatable`). Ten sam NIP i typ co inny kontrahent = `ValidationException`
+     * z kodem `contractor.taxIdTypeNotUnique` (gdy w CRM włączona unikalność NIP-u).
+     * `upsert()` typu nie zmienia.
+     *
      *     // Odświeżenie kartoteki danymi z GUS (API >= 2.27.0) - NIP z kartoteki.
      *     $result = $client->contractors()->update(949533, [], new WriteOptions(taxIdLookup: 'validateAndUpdate'));
      *     $result->warnings; // np. registryAddressShared - firma współdzielona przez kilku kontrahentów

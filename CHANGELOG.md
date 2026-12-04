@@ -5,6 +5,14 @@ z perspektywy konsumenta SDK; wpisy grupowane per wydanie (przy 0.1.0 wszystko
 jest nowe, od kolejnych wydań sekcje Dodane/Zmienione/Naprawione).
 Wersjonowanie: semver (przed 1.0.0 zmiany łamiące = minor).
 
+## [Unreleased]
+
+### Dodane (API 2.32.0)
+- Zmiana typu kontrahenta: `contractors()->update($id, new ContractorInput(contractorTypeId: 3))`.
+  Ten sam NIP i typ co inny kontrahent = `ValidationException` z kodem
+  `contractor.taxIdTypeNotUnique` (gdy w CRM włączona unikalność NIP-u). `upsert()` typu
+  nie zmienia.
+
 ## [0.15.0] - 2026-12-04
 
 Dostosowanie do kontraktu API 2.30.0 i 2.31.0: zapisy zbiorcze dla integracji z ERP (produkty,
