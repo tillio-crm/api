@@ -61,14 +61,18 @@ $d->createTicketStage(3, new ProcessStageInput(name: 'Weryfikacja', color: '#219
 
 // --- Lejki sprzedaży (etapy z probability) -------------------------------------
 foreach ($d->pipelineFunnels() as $funnel) {
+    $funnel->defaultCloseDays;      // dni do planowanej daty zamknięcia nowej szansy (API >= 2.34.0)
     foreach ($funnel->stages as $stage) {
         $stage->probability;
+        $stage->reminderDays;       // przypomnienie po tylu dniach w etapie, 0 = brak (API >= 2.34.0)
     }
 }
 $d->createPipelineFunnel(new PipelineFunnelInput(
     name: 'Lejek partnerski',
-    stages: [new ProcessStageInput(name: 'Kontakt', probability: 10)],
+    stages: [new ProcessStageInput(name: 'Kontakt', probability: 10, reminderDays: 7)],
+    defaultCloseDays: 30,
 ));
+$d->updatePipelineStage(218, new ProcessStageInput(reminderDays: 0));   // wyłącza przypomnienie
 
 // --- Procesy leadowe (statusy z type: default|qualified|disqualified) ----------
 foreach ($d->leadProcesses() as $process) {

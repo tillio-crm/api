@@ -20,6 +20,8 @@ final readonly class PipelineFunnel
      * @param bool|null            $automaticAmountUpdate czy kwota szansy liczy się z produktów i usług
      *                                                    (od API 2.23.0; wcześniej null)
      * @param array<string, mixed>|null $acl ograniczenie widoczności lejka `{userIds, departmentIds, groupIds}`; null = bez ograniczeń
+     * @param int|null             $defaultCloseDays domyślna liczba dni do planowanej daty zamknięcia nowej
+     *                                               szansy w lejku (API >= 2.34.0; wcześniej i bez ustawienia null)
      */
     public function __construct(
         public int $id,
@@ -30,6 +32,7 @@ final readonly class PipelineFunnel
         public ?bool $requireChangeReason = null,
         public ?bool $automaticAmountUpdate = null,
         public ?array $acl = null,
+        public ?int $defaultCloseDays = null,
     ) {
     }
 
@@ -47,6 +50,7 @@ final readonly class PipelineFunnel
             requireChangeReason: Cast::bool($row['requireChangeReason'] ?? null),
             automaticAmountUpdate: Cast::bool($row['automaticAmountUpdate'] ?? null),
             acl: Cast::mapOrNull($row['acl'] ?? null),
+            defaultCloseDays: Cast::int($row['defaultCloseDays'] ?? null),
         );
     }
 

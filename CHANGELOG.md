@@ -18,6 +18,20 @@ Wersjonowanie: semver (przed 1.0.0 zmiany łamiące = minor).
   Stałe `Products::UPSERT_MAX_ITEMS` (100) i `Stocks::UPSERT_MAX_ITEMS` (500) zostają na wartościach
   bezpiecznych od API 2.30.0.
 
+### Dodane (API 2.34.0)
+- Pozycje usług na szansie: `pipelineItems()->addService($pipelineItemId, $input)`,
+  `updateService($pipelineItemId, $positionId, $input)` i `deleteService($pipelineItemId, $positionId)`
+  z nowym DTO `PipelineItemServiceInput` (`catalogId`, `payValue`, `payPercent`, `currency`,
+  `billingPeriodId`, `agreementMonths`, `customField`). Wynik zapisu to `WriteResult` z id pozycji,
+  a `PipelineItemService::fromArray($result->data)` daje pozycję po zapisie. Trzy nowe trasy (288 z 288).
+- Ustawienia domyślne pozycji katalogu usług w odczycie (`ServiceCatalogItem`) i zapisie
+  (`ServiceCatalogItemInput`): `billingPeriodId`, `payPercent`, `agreementMonths`, `agreementFixedTerm`,
+  `agreementAutoIndefinite`, `noticePeriodMonths`, `payInAdvance`, `payDay`, `payDeadlineDays`,
+  `paymentTermId`; `defaultTax` także w zapisie.
+- Lejki: `PipelineFunnel::$defaultCloseDays` i `PipelineFunnelInput::$defaultCloseDays` (domyślna liczba
+  dni do zamknięcia szansy), `ProcessStage::$reminderDays` i `ProcessStageInput::$reminderDays`
+  (przypomnienie po tylu dniach szansy w etapie).
+
 ## [0.15.0] - 2026-12-04
 
 Dostosowanie do kontraktu API 2.30.0 i 2.31.0: zapisy zbiorcze dla integracji z ERP (produkty,

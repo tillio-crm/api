@@ -17,6 +17,10 @@ final readonly class ProcessStage
      * @param list<string>                              $requiredFields pola szansy i klucze pól niestandardowych
      *                                                                  wymagane przed wejściem na etap (od API 2.24.0;
      *                                                                  starsza instancja i procesy inne niż lejki: `[]`)
+     * @param int|null                                  $reminderDays   tylko lejki (od API 2.34.0): po tylu dniach
+     *                                                                  szansy w etapie CRM przypomina opiekunowi;
+     *                                                                  0 = bez przypomnienia, null = starsze API
+     *                                                                  albo proces inny niż lejek
      */
     public function __construct(
         public int $id,
@@ -27,6 +31,7 @@ final readonly class ProcessStage
         public ?string $type,
         public array $raw = [],
         public array $requiredFields = [],
+        public ?int $reminderDays = null,
     ) {
     }
 
@@ -47,6 +52,7 @@ final readonly class ProcessStage
             type: $type,
             raw: $row,
             requiredFields: Cast::stringList($row['requiredFields'] ?? null),
+            reminderDays: Cast::int($row['reminderDays'] ?? null),
         );
     }
 

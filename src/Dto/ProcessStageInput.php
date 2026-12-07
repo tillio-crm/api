@@ -21,6 +21,9 @@ final readonly class ProcessStageInput implements Arrayable
      *                                                                  wejdzie na etap - nazwy pól szansy (`amount`,
      *                                                                  `closeDate`...) i klucze pól niestandardowych
      *                                                                  szansy. `[]` zdejmuje wymagania, null = bez zmian
+     * @param int|null                                  $reminderDays   tylko lejki (od API 2.34.0): po tylu dniach
+     *                                                                  szansy w etapie CRM przypomina opiekunowi,
+     *                                                                  0-365; 0 wyłącza przypomnienie
      */
     public function __construct(
         public ?string $name = null,
@@ -29,6 +32,7 @@ final readonly class ProcessStageInput implements Arrayable
         public ?int $probability = null,
         public ?string $type = null,
         public ?array $requiredFields = null,
+        public ?int $reminderDays = null,
     ) {
     }
 
@@ -41,6 +45,7 @@ final readonly class ProcessStageInput implements Arrayable
             'probability' => $this->probability,
             'type' => $this->type,
             'requiredFields' => $this->requiredFields,
+            'reminderDays' => $this->reminderDays,
         ]);
     }
 }

@@ -8,6 +8,7 @@ use TillioCrm\Api\Dto\Cast;
 use TillioCrm\Api\Dto\NoteInput;
 use TillioCrm\Api\Dto\PipelineItem;
 use TillioCrm\Api\Dto\PipelineItemInput;
+use TillioCrm\Api\Dto\PipelineItemServiceInput;
 use TillioCrm\Api\Dto\WriteResult;
 use TillioCrm\Api\Page;
 
@@ -198,5 +199,57 @@ final readonly class PipelineItems extends Resource
             $this->client->post(sprintf('v2/pipeline/items/%d/notes', $pipelineItemId), self::payload($input)),
             'noteId',
         );
+    }
+
+    /**
+     * `POST /v2/pipeline/items/{id}/services` - dodaje usługę z katalogu do szansy
+     * (API >= 2.34.0), jak „Dodaj usługę” w karcie szansy w CRM. Wymagane `catalogId`;
+     * pola pominięte CRM bierze z ustawień domyślnych pozycji katalogu.
+     *
+     *     $result = $client->pipelineItems()->addService(6, new PipelineItemServiceInput(
+     *         catalogId: 7, payValue: '100.00', billingPeriodId: 2, agreementMonths: 24,
+     *     ));
+     *     $positionId = $result->id;
+     *     $position = PipelineItemService::fromArray($result->data);
+     *
+     * `WriteResult::$id` = id pozycji, `$data` = pozycja po zapisie (kształt
+     * {@see \TillioCrm\Api\Dto\PipelineItemService}), `$warnings` = pola niestandardowe,
+     * których CRM nie zapisał. Szansa nieistniejąca albo bez dostępu =
+     * `NotFoundException`; brak uprawnień do edycji szansy = `AccessDeniedException`.
+     * Kwotę szansy przy lejku z automatycznym liczeniem CRM przelicza w tle.
+     *
+     * @param PipelineItemServiceInput|array<string, mixed> $input
+     */
+    public function addService(int $pipelineItemId, PipelineItemServiceInput|array $input): WriteResult
+    {
+        return WriteResult::fromResponse(
+            $this->client->post(sprintf('v2/pipeline/items/%d/services', $pipelineItemId), self::payload($input)),
+            'positionId',
+        );
+    }
+
+    /**
+     * `PUT /v2/pipeline/items/{id}/services/{positionId}` - częściowa zmiana pozycji usługi
+     * (API >= 2.34.0): tylko wysłane pola. `catalogId` = 422 `body.fieldNotUpdatable`.
+     * Pozycja spoza tej szansy = `NotFoundException` (`pipelineItemService.notFound`).
+     *
+     * @param PipelineItemServiceInput|array<string, mixed> $input
+     */
+    public function updateService(int $pipelineItemId, int $positionId, PipelineItemServiceInput|array $input): WriteResult
+    {
+        return WriteResult::fromResponse(
+            $this->client->put(sprintf('v2/pipeline/items/%d/services/%d', $pipelineItemId, $positionId), self::payload($input)),
+            'positionId',
+        );
+    }
+
+    /**
+     * `DELETE /v2/pipeline/items/{id}/services/{positionId}` - usuwa pozycję usługi
+     * z szansy (API >= 2.34.0). Usługa kontrahenta powstała wcześniej z tej pozycji
+     * zostaje. Pozycji już nie ma = `NotFoundException`.
+     */
+    public function deleteService(int $pipelineItemId, int $positionId): void
+    {
+        $this->client->delete(sprintf('v2/pipeline/items/%d/services/%d', $pipelineItemId, $positionId));
     }
 }

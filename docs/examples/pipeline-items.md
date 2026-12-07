@@ -130,3 +130,32 @@ $result = $client->pipelineItems()->createNote(6, new NoteInput(
 // Odczyt notatek szans - także paczką id.
 $client->notes()->list(['pipelineId' => [6, 7]]);
 ```
+
+## Pozycje usług na szansie (API >= 2.34.0)
+
+Dodanie, zmiana i usunięcie pozycji usługi - jak zakładka Usługi w karcie szansy w CRM.
+Pola pominięte przy dodawaniu CRM bierze z ustawień domyślnych pozycji katalogu
+(`serviceCatalog()->list()`). Odczyt pozycji: `get($id, ['services'])`.
+
+```php
+use TillioCrm\Api\Dto\PipelineItemService;
+use TillioCrm\Api\Dto\PipelineItemServiceInput;
+
+// Abonament 100 PLN miesięcznie na 24 miesiące i opłata aktywacyjna jednorazowo.
+$monthly = $client->pipelineItems()->addService(6, new PipelineItemServiceInput(
+    catalogId: 7,
+    payValue: '100.00',
+    billingPeriodId: 2,   // dictionaries()->serviceBillingPeriods()
+    agreementMonths: 24,
+));
+$activation = $client->pipelineItems()->addService(6, new PipelineItemServiceInput(catalogId: 8, payValue: '125.00', billingPeriodId: 1, agreementMonths: 1));
+
+$position = PipelineItemService::fromArray($monthly->data);   // pozycja po zapisie
+$monthly->warnings;                                           // pola niestandardowe, których CRM nie zapisał
+
+// Zmiana tylko wysłanych pól; catalogId się nie zmienia (inna usługa = nowa pozycja).
+// Waluta jest wspólna dla pozycji jednej szansy - jej zmiana dotyczy wszystkich.
+$client->pipelineItems()->updateService(6, $monthly->id ?? 0, new PipelineItemServiceInput(payValue: '99.00'));
+
+$client->pipelineItems()->deleteService(6, $activation->id ?? 0);
+```

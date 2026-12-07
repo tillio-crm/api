@@ -150,6 +150,10 @@ final class RouteMap
         'POST /v2/pipeline/items/{id}/status' => self::R . 'PipelineItems::changeStatus',
         // Notatka pod szansą - kontrahenta API bierze z szansy (>= 2.17.0).
         'POST /v2/pipeline/items/{pipelineItemId}/notes' => self::R . 'PipelineItems::createNote',
+        // Pozycje usług na szansie (>= 2.34.0).
+        'POST /v2/pipeline/items/{id}/services' => self::R . 'PipelineItems::addService',
+        'PUT /v2/pipeline/items/{id}/services/{positionId}' => self::R . 'PipelineItems::updateService',
+        'DELETE /v2/pipeline/items/{id}/services/{positionId}' => self::R . 'PipelineItems::deleteService',
 
         // --- Usługi + katalog usług ------------------------------------------------
         'GET /v2/services' => self::R . 'Services::list',

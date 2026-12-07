@@ -18,6 +18,8 @@ final readonly class PipelineFunnelInput implements Arrayable
      * @param bool|null $active   PRZESTARZAŁE od API 2.23.0 (działa do 3.0.0) - użyj `isActive`
      * @param bool|null $isActive aktywność (API >= 2.23.0; ta sama nazwa co w odczycie). Na starszej
      *                            instancji podaj `active`. Oba naraz to 422 `body.conflictingFields`
+     * @param int|null  $defaultCloseDays domyślna liczba dni do planowanej daty zamknięcia nowej szansy
+     *                                    w lejku, 0-3650 (API >= 2.34.0; starsze API odrzuci pole)
      */
     public function __construct(
         public ?string $name = null,
@@ -28,6 +30,7 @@ final readonly class PipelineFunnelInput implements Arrayable
         public ?array $acl = null,
         public ?array $stages = null,
         public ?bool $isActive = null,
+        public ?int $defaultCloseDays = null,
     ) {
     }
 
@@ -50,6 +53,7 @@ final readonly class PipelineFunnelInput implements Arrayable
             'isActive' => $this->isActive,
             'acl' => $this->acl,
             'stages' => $stages,
+            'defaultCloseDays' => $this->defaultCloseDays,
         ]);
     }
 }
