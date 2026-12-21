@@ -6,11 +6,20 @@ namespace TillioCrm\Api\Dto;
 
 /**
  * Wiadomość do zgłoszenia (`POST /v2/tickets/{id}/messages`). Wymagane `text`.
- * `visibility`: `public` (domyślnie) albo `internal` - UWAGA: od API 2.14.0
- * `internal` daje ZAWSZE 422 `ticket.internalMessagesUnavailable` (wartość
- * zarezerwowana pod przyszłe wydanie). Starsza instancja z komentarzami zgłoszeń
- * zapisywała taką wiadomość jako zwykłą, WIDOCZNĄ w wątku klienta - nie wysyłaj
- * tam `internal` z treścią, której klient nie powinien zobaczyć.
+ *
+ * `visibility` (od API 2.35.0):
+ *  - `public` (domyślnie) - korespondencja z klientem. Wiadomość jest publiczna w CRM,
+ *    a gdy zgłoszenie ma panel klienta (`Ticket::$clientPanelUrl`), klient widzi ją
+ *    w panelu. Gdy panel jej nie przyjmie, zapis w CRM zostaje, a powód wraca
+ *    w `WriteResult::$warnings['clientPanel']`.
+ *  - `internal` - komentarz wewnętrzny, widoczny tylko w CRM.
+ *
+ * Wiadomość od klienta: podaj `fromName`/`fromEmail` albo `contactId` i NIE podawaj
+ * `creatorUserId` - w CRM i w panelu będzie podpisana nadawcą. Z `creatorUserId`
+ * (albo bez żadnego z tych pól) to odpowiedź użytkownika. API nie wysyła maila.
+ *
+ * API 2.14.0 - 2.34.0: `internal` kończyło się 422 `ticket.internalMessagesUnavailable`,
+ * a `public` zapisywało się w CRM jak komentarz wewnętrzny i nie trafiało do panelu.
  */
 final readonly class TicketMessageInput implements Arrayable
 {

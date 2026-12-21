@@ -7,6 +7,11 @@ namespace TillioCrm\Api\Dto;
 /**
  * Zgłoszenie (odczyt). `ticketStageId` wskazuje etap w procesie obsługi
  * (procesy: `GET /v2/ticket/processes`). Pełny payload w `$raw`.
+ *
+ * `lastResponseAt` / `lastResponseUserId` liczy CRM: ustawia je odpowiedź mailowa
+ * wysłana z CRM, wiadomość klienta z panelu klienta i odpowiedź grupowa. Komentarze
+ * wewnętrzne, maile przychodzące i wiadomości dodane przez API ich nie zmieniają,
+ * więc `null` nie oznacza pustego wątku - kto odpisał ostatni, powie `tickets()->messages()`.
  */
 final readonly class Ticket
 {

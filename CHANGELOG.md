@@ -5,6 +5,27 @@ z perspektywy konsumenta SDK; wpisy grupowane per wydanie (przy 0.1.0 wszystko
 jest nowe, od kolejnych wydań sekcje Dodane/Zmienione/Naprawione).
 Wersjonowanie: semver (przed 1.0.0 zmiany łamiące = minor).
 
+## [Unreleased]
+
+Dostosowanie do kontraktu API 2.35.0: zgłoszenia. Przybyły dwie trasy (290 z 290).
+
+### Dodane (API 2.35.0)
+- Załączniki zgłoszeń: `tickets()->addAttachment($ticketId, FileUpload $file, ?int $messageId = null)`
+  i `tickets()->attachments($ticketId)`. Z `messageId` plik ląduje pod wiadomością wątku; gdy ta
+  wiadomość jest w panelu klienta, klient widzi go także w panelu. Limit CRM: 25 MB.
+  `Attachment::$messageId` wskazuje wiadomość (null = plik wprost na zgłoszeniu).
+- Komentarz wewnętrzny zgłoszenia: `new TicketMessageInput(text: '...', visibility: 'internal')`
+  zapisuje wiadomość widoczną tylko w CRM (na starszym API to nadal 422).
+
+### Zmienione (API 2.35.0)
+- `tickets()->addMessage()` z `visibility: 'public'` zapisuje wiadomość publiczną w CRM i wysyła
+  ją do panelu klienta zgłoszenia; ostrzeżenie `WriteResult::$warnings['clientPanel']` oznacza, że
+  panel jej nie przyjął. Na API do 2.34.0 taka wiadomość była w CRM komentarzem wewnętrznym.
+- `TicketMessage::$visibility` niesie prawdziwą widoczność (`public` albo `internal`); API do 2.34.0
+  zwracało zawsze `public`. Kod, który zakładał samo `public`, powinien obsłużyć obie wartości.
+- Opis `Ticket::$lastResponseAt` i `$lastResponseUserId`: wartości liczy CRM i wiadomości z API
+  ich nie zmieniają.
+
 ## [0.16.0] - 2026-12-07
 
 ### Dodane (API 2.32.0)

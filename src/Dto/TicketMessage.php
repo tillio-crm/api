@@ -5,8 +5,9 @@ declare(strict_types=1);
 namespace TillioCrm\Api\Dto;
 
 /**
- * Wiadomość w zgłoszeniu (odczyt). `visibility`: `public` (widoczna dla klienta)
- * albo `internal` (notatka wewnętrzna zespołu).
+ * Wiadomość w zgłoszeniu (odczyt). `visibility`: `public` (korespondencja z klientem:
+ * mail, panel klienta, wiadomość publiczna z API) albo `internal` (komentarz wewnętrzny
+ * zespołu). Prawdziwa wartość od API 2.35.0 - starsze API zwracało zawsze `public`.
  */
 final readonly class TicketMessage
 {

@@ -504,6 +504,7 @@ if (version_compare($client->health()['version'], '2.27.0', '>=')) {
 
 | API od | Co dochodzi |
 |---|---|
+| **2.35.0** | zgłoszenia: wiadomość publiczna widoczna w panelu klienta i komentarz wewnętrzny (`TicketMessageInput::$visibility` = `internal`), prawdziwa widoczność w odczycie (`TicketMessage::$visibility`), załączniki zgłoszenia i wiadomości (`tickets()->attachments()`, `addAttachment()`, `Attachment::$messageId`) |
 | **2.34.0** | pozycje usług na szansie: `pipelineItems()->addService()`, `updateService()`, `deleteService()` (`PipelineItemServiceInput`); ustawienia domyślne pozycji katalogu usług w odczycie i zapisie (`billingPeriodId`, `agreementMonths`, `agreementFixedTerm`, `payInAdvance`, `payDay`, `paymentTermId`... i `defaultTax` w zapisie); `defaultCloseDays` lejka i `reminderDays` etapu |
 | **2.32.0** | zmiana typu kontrahenta w `contractors()->update()` (`contractorTypeId`; ten sam NIP i typ co inny kontrahent = `contractor.taxIdTypeNotUnique`) |
 | **2.31.0** | pola niestandardowe produktu: `customFields()->list('product')`, `create()` z `entity: 'product'` i `assignedTo` = grupy produktów, `ProductInput::$customField` w `products()->create()`, `update()` i `upsert()` (wymaga CRM z polami produktów, starszy = 501) |

@@ -5,8 +5,9 @@ declare(strict_types=1);
 namespace TillioCrm\Api\Dto;
 
 /**
- * Załącznik notatki albo zadania - kontrakt obu jest identyczny
- * (`commentId` występuje tylko przy zadaniach: załącznik dodany w komentarzu).
+ * Załącznik notatki, zadania albo zgłoszenia - kontrakt jest wspólny
+ * (`commentId` występuje tylko przy zadaniach: załącznik dodany w komentarzu;
+ * `messageId` tylko przy zgłoszeniach: załącznik dodany do wiadomości wątku).
  *
  * `downloadUrl` to PODPISANY link magazynu plików ważny ~1 MINUTĘ, pobierany zwykłym
  * GET-em bez nagłówków Tillio ({@see \TillioCrm\Api\TillioClient::download()}).
@@ -19,6 +20,7 @@ final readonly class Attachment
     /**
      * @param array<string, mixed> $raw pełny rekord z API
      * @param string|null $storagePath ścieżka pliku w prywatnej przestrzeni plików instancji - stały identyfikator pod integracje
+     * @param int|null $messageId wiadomość zgłoszenia, do której dodano plik (API 2.35.0); null = plik wprost na zgłoszeniu albo inna encja
      */
     public function __construct(
         public int $id,
@@ -31,6 +33,7 @@ final readonly class Attachment
         public ?string $downloadUrl,
         public array $raw = [],
         public ?string $storagePath = null,
+        public ?int $messageId = null,
     ) {
     }
 
@@ -50,6 +53,7 @@ final readonly class Attachment
             downloadUrl: Cast::string($row['downloadUrl'] ?? null),
             raw: $row,
             storagePath: Cast::string($row['storagePath'] ?? null),
+            messageId: Cast::int($row['messageId'] ?? null),
         );
     }
 

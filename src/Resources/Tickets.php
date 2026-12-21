@@ -4,15 +4,17 @@ declare(strict_types=1);
 
 namespace TillioCrm\Api\Resources;
 
+use TillioCrm\Api\Dto\Attachment;
 use TillioCrm\Api\Dto\Ticket;
 use TillioCrm\Api\Dto\TicketInput;
 use TillioCrm\Api\Dto\TicketMessage;
 use TillioCrm\Api\Dto\TicketMessageInput;
 use TillioCrm\Api\Dto\WriteResult;
 use TillioCrm\Api\Page;
+use TillioCrm\Api\Transport\FileUpload;
 
 /**
- * Zgłoszenia + wątek wiadomości.
+ * Zgłoszenia + wątek wiadomości + załączniki.
  */
 final readonly class Tickets extends Resource
 {
@@ -95,8 +97,11 @@ final readonly class Tickets extends Resource
 
     /**
      * `POST /v2/tickets/{id}/messages` - nowa wiadomość w zgłoszeniu.
-     * Wymagane `text`; `visibility` = `public` (domyślnie). `internal` od API
-     * 2.14.0 zawsze kończy się 422 - patrz {@see TicketMessageInput}.
+     * Wymagane `text`. `visibility`: `public` (domyślnie) = korespondencja z klientem,
+     * widoczna w CRM i w panelu klienta zgłoszenia; `internal` = komentarz wewnętrzny,
+     * tylko w CRM (od API 2.35.0, wcześniej 422). Ostrzeżenie `clientPanel`
+     * w wyniku = wiadomość zapisana w CRM, ale panel jej nie przyjął.
+     * Szczegóły: {@see TicketMessageInput}.
      *
      * @param TicketMessageInput|array<string, mixed> $input
      */
@@ -105,6 +110,44 @@ final readonly class Tickets extends Resource
         return WriteResult::fromResponse(
             $this->client->post(sprintf('v2/tickets/%d/messages', $ticketId), self::payload($input)),
             'messageId',
+        );
+    }
+
+    /**
+     * `GET /v2/tickets/{id}/attachments` - wszystkie pliki zgłoszenia: dodane wprost
+     * do zgłoszenia i do wiadomości wątku, także z maili i z panelu klienta
+     * (`Attachment::$messageId` wskazuje wiadomość). `downloadUrl` żyje ~1 minutę.
+     * Od API 2.35.0.
+     *
+     * @return list<Attachment>
+     */
+    public function attachments(int $ticketId): array
+    {
+        return self::mapList(
+            $this->client->get(sprintf('v2/tickets/%d/attachments', $ticketId)),
+            Attachment::fromArray(...),
+        );
+    }
+
+    /**
+     * `POST /v2/tickets/{id}/attachments` - upload załącznika (multipart, pole
+     * `file`, limit CRM 25 MB). BEZ RETRY: powtórka po timeoutcie, który doszedł,
+     * zostawiłaby w CRM drugi plik. Z `messageId` plik ląduje pod wiadomością wątku,
+     * a gdy ta wiadomość jest w panelu klienta (publiczna, zgłoszenie z panelem),
+     * klient widzi go także w panelu. Bez `messageId` plik jest tylko w CRM.
+     * Wynik: `WriteResult::$data` to rekord załącznika (`Attachment::fromArray()`).
+     * Od API 2.35.0.
+     */
+    public function addAttachment(int $ticketId, FileUpload $file, ?int $messageId = null): WriteResult
+    {
+        $fields = [];
+        if ($messageId !== null) {
+            $fields['messageId'] = $messageId;
+        }
+
+        return WriteResult::fromResponse(
+            $this->client->postMultipart(sprintf('v2/tickets/%d/attachments', $ticketId), $fields, ['file' => $file]),
+            'attachmentId',
         );
     }
 }

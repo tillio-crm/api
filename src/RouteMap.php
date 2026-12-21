@@ -106,6 +106,8 @@ final class RouteMap
         'PUT /v2/tickets/{id}' => self::R . 'Tickets::update',
         'GET /v2/tickets/{id}/messages' => self::R . 'Tickets::messages',
         'POST /v2/tickets/{id}/messages' => self::R . 'Tickets::addMessage',
+        'GET /v2/tickets/{id}/attachments' => self::R . 'Tickets::attachments',
+        'POST /v2/tickets/{id}/attachments' => self::R . 'Tickets::addAttachment',
 
         // --- Leady -----------------------------------------------------------------
         'GET /v2/leads' => self::R . 'Leads::list',
