@@ -5,7 +5,7 @@ z perspektywy konsumenta SDK; wpisy grupowane per wydanie (przy 0.1.0 wszystko
 jest nowe, od kolejnych wydań sekcje Dodane/Zmienione/Naprawione).
 Wersjonowanie: semver (przed 1.0.0 zmiany łamiące = minor).
 
-## [Unreleased]
+## [0.17.0] - 2026-12-22
 
 Dostosowanie do kontraktu API 2.35.0: zgłoszenia. Przybyły dwie trasy (290 z 290).
 
@@ -849,7 +849,8 @@ Pierwsze wydanie. Wymaga Tillio API v2 w wersji **co najmniej 2.0.4**
 - Selfcheck z raportem (HTTP 500 z raportem dryfu to wynik, nie awaria),
   `health()`, `whoami()`, `openapi()`, `modules()`.
 
-[Unreleased]: https://github.com/tillio-crm/api/compare/0.16.0...HEAD
+[Unreleased]: https://github.com/tillio-crm/api/compare/0.17.0...HEAD
+[0.17.0]: https://github.com/tillio-crm/api/compare/0.16.0...0.17.0
 [0.16.0]: https://github.com/tillio-crm/api/compare/0.15.0...0.16.0
 [0.15.0]: https://github.com/tillio-crm/api/compare/0.14.0...0.15.0
 [0.14.0]: https://github.com/tillio-crm/api/compare/0.13.0...0.14.0
