@@ -79,3 +79,19 @@ $result = $client->notes()->createBatch([
 $result->createdCount();
 $result->failed();   // np. nieistniejący rekord - błąd na polu wskazania (contractorId...)
 ```
+
+## Usuwanie i przywracanie (od API 2.36.0)
+
+```php
+// Usunięcie: notatka z załącznikami od razu znika z CRM i z API.
+// API zapisuje wcześniej kopię w koszu API (7 dni na cofnięcie).
+$deleted = $client->notes()->delete($noteId);
+$deleted->restorableUntil;   // do kiedy da się przywrócić
+$deleted->alreadyDeleted;    // true = notatka była usunięta wcześniej (powtórzone wywołanie)
+$deleted->warnings;          // np. ['attachments' => ...], gdy CRM nie usunął części plików
+
+// Przywrócenie w ciągu 7 dni: notatka wraca pod NOWYM id
+$restored = $client->notes()->restore($noteId);
+$newNoteId = $restored->id;
+$restored->warnings;         // pola albo pliki pominięte przy przywracaniu
+```

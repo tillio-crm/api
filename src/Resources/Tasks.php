@@ -6,6 +6,7 @@ namespace TillioCrm\Api\Resources;
 
 use TillioCrm\Api\Dto\Attachment;
 use TillioCrm\Api\Dto\CategoryInput;
+use TillioCrm\Api\Dto\DeletedRecord;
 use TillioCrm\Api\Dto\Task;
 use TillioCrm\Api\Dto\TaskComment;
 use TillioCrm\Api\Dto\TaskCommentInput;
@@ -121,6 +122,21 @@ final readonly class Tasks extends Resource
         return TaskComment::fromArray(self::single(
             $this->client->post(sprintf('v2/tasks/%d/comments', $taskId), self::payload($input)),
         ));
+    }
+
+    /**
+     * `DELETE /v2/tasks/{id}` - usuwa zadanie RAZEM Z PODZADANIAMI, komentarzami
+     * i załącznikami (`DeletedRecord::$subtasks` mówi, ile podzadań poszło razem z nim).
+     * Wymaga API >= 2.36.0.
+     *
+     * Przed usunięciem API zapisuje kopię w koszu API na 7 dni
+     * (`$restorableUntil`); trasy przywracania zadań API jeszcze nie ma - dane
+     * z kopii odtwarza w tym czasie administrator Tillio. Powtórzone wywołanie na
+     * usuniętym zadaniu wraca z `alreadyDeleted = true`, bez wyjątku.
+     */
+    public function delete(int $id): DeletedRecord
+    {
+        return DeletedRecord::fromResponse($this->client->delete('v2/tasks/' . $id));
     }
 
     /**

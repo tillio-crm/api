@@ -62,3 +62,13 @@ $template = $client->tasks()->createTemplate(new TaskTemplateInput(
     taskPriority: 1,
 ));
 ```
+
+## Usuwanie (od API 2.36.0)
+
+```php
+// Zadanie znika razem z podzadaniami, komentarzami i załącznikami.
+// Kopia leży w koszu API 7 dni; przywracania zadań przez API jeszcze nie ma.
+$deleted = $client->tasks()->delete($taskId);
+$deleted->subtasks;          // ile podzadań usunięto razem z zadaniem
+$deleted->restorableUntil;
+```

@@ -6,6 +6,7 @@ namespace TillioCrm\Api\Resources;
 
 use TillioCrm\Api\Dto\Attachment;
 use TillioCrm\Api\Dto\CategoryInput;
+use TillioCrm\Api\Dto\DeletedRecord;
 use TillioCrm\Api\Dto\Note;
 use TillioCrm\Api\Dto\NoteBatchItem;
 use TillioCrm\Api\Dto\NoteContact;
@@ -241,5 +242,39 @@ final readonly class Notes extends Resource
     public function removeContact(int $noteId, int $contactId): void
     {
         $this->client->delete(sprintf('v2/notes/%d/contacts/%d', $noteId, $contactId));
+    }
+
+    /**
+     * `DELETE /v2/notes/{id}` - usuwa notatkę razem z załącznikami; od razu znika
+     * z CRM i z API. Wymaga API >= 2.36.0.
+     *
+     * Przed usunięciem API zapisuje kopię w koszu API - przez 7 dni
+     * (`DeletedRecord::$restorableUntil`) notatkę przywraca {@see self::restore()}.
+     * Powtórzone wywołanie na usuniętej notatce nie rzuca wyjątku: wraca
+     * `alreadyDeleted = true`. Notatki, której nigdy nie było = `NotFoundException`.
+     * `$warnings['attachments']` = CRM nie usunął części plików notatki.
+     */
+    public function delete(int $id): DeletedRecord
+    {
+        return DeletedRecord::fromResponse($this->client->delete('v2/notes/' . $id));
+    }
+
+    /**
+     * `POST /v2/notes/{id}/restore` - przywraca notatkę usuniętą przez {@see self::delete()},
+     * w ciągu 7 dni od usunięcia. `$id` to id USUNIĘTEJ notatki. Wymaga API >= 2.36.0.
+     *
+     * Notatka jest zakładana od nowa z kopii, więc dostaje NOWE id (`WriteResult::$id`;
+     * stare jest w `$data['restoredFromId']`). Wracają treść, daty, autor, kontakty, pola
+     * niestandardowe i załączniki; CRM traktuje ją jak nową notatkę (automatyzacje
+     * „dodano notatkę" uruchomią się ponownie). Pola, które nie przeszły już walidacji,
+     * są pomijane i opisane w `$warnings`.
+     *
+     * Brak kopii = `NotFoundException` (`trash.notFound`); minął termin = `ApiException`
+     * 410 (`trash.expired`); już przywrócona albo notatka nadal istnieje = `ApiException`
+     * 409 (`trash.alreadyRestored` z `restoredId` w treści błędu, `trash.recordExists`).
+     */
+    public function restore(int $id): WriteResult
+    {
+        return WriteResult::fromResponse($this->client->post(sprintf('v2/notes/%d/restore', $id), []), 'noteId');
     }
 }

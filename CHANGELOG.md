@@ -5,6 +5,23 @@ z perspektywy konsumenta SDK; wpisy grupowane per wydanie (przy 0.1.0 wszystko
 jest nowe, od kolejnych wydań sekcje Dodane/Zmienione/Naprawione).
 Wersjonowanie: semver (przed 1.0.0 zmiany łamiące = minor).
 
+## [Unreleased]
+
+Dostosowanie do kontraktu API 2.36.0: usuwanie notatek i zadań z kopią w koszu API.
+Przybyły trzy trasy (293 z 293).
+
+### Dodane (API 2.36.0)
+- Usuwanie notatki: `notes()->delete($id)` zwraca `DeletedRecord` (`deletedAt`, `restorableUntil`,
+  `attachments`, `alreadyDeleted`, `warnings`). Notatka od razu znika z CRM i z API; powtórzone
+  wywołanie na usuniętej notatce nie rzuca wyjątku (`alreadyDeleted = true`).
+- Przywracanie notatki: `notes()->restore($id)` w ciągu 7 dni od usunięcia odtwarza ją z kopii
+  w koszu API (treść, daty, autor, kontakty, pola niestandardowe, załączniki) pod NOWYM id
+  (`WriteResult::$id`). Po terminie `ApiException` 410 `trash.expired`, drugie przywrócenie 409
+  `trash.alreadyRestored`.
+- Usuwanie zadania: `tasks()->delete($id)` usuwa zadanie razem z podzadaniami, komentarzami
+  i załącznikami (`DeletedRecord::$subtasks`). Kopia trafia do kosza API na 7 dni; przywracania
+  zadań przez API jeszcze nie ma.
+
 ## [0.17.0] - 2026-12-22
 
 Dostosowanie do kontraktu API 2.35.0: zgłoszenia. Przybyły dwie trasy (290 z 290).

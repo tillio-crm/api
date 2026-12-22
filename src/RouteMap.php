@@ -84,6 +84,9 @@ final class RouteMap
         'GET /v2/notes' => self::R . 'Notes::list',
         'GET /v2/notes/{id}' => self::R . 'Notes::get',
         'PUT /v2/notes/{id}' => self::R . 'Notes::update',
+        // Usuwanie z kopią w koszu API i przywracanie (>= 2.36.0).
+        'DELETE /v2/notes/{id}' => self::R . 'Notes::delete',
+        'POST /v2/notes/{id}/restore' => self::R . 'Notes::restore',
         'POST /v2/contractors/{contractorId}/notes' => self::R . 'Notes::create',
         'POST /v2/notes/batch' => self::R . 'Notes::createBatch',
         'GET /v2/notes/{id}/attachments' => self::R . 'Notes::attachments',
@@ -123,6 +126,7 @@ final class RouteMap
         'POST /v2/tasks' => self::R . 'Tasks::create',
         'GET /v2/tasks/{id}' => self::R . 'Tasks::get',
         'PUT /v2/tasks/{id}' => self::R . 'Tasks::update',
+        'DELETE /v2/tasks/{id}' => self::R . 'Tasks::delete',
         'GET /v2/tasks/{id}/comments' => self::R . 'Tasks::comments',
         'POST /v2/tasks/{id}/comments' => self::R . 'Tasks::addComment',
         'PUT /v2/tasks/{id}/comments/{commentId}' => self::R . 'Tasks::updateComment',
