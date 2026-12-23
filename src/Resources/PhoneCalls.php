@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace TillioCrm\Api\Resources;
 
+use TillioCrm\Api\Dto\DeletedRecord;
 use TillioCrm\Api\Dto\PhoneCall;
 use TillioCrm\Api\Dto\PhoneCallInput;
 use TillioCrm\Api\Page;
@@ -87,5 +88,21 @@ final readonly class PhoneCalls extends Resource
     public function update(int $id, PhoneCallInput|array $input): PhoneCall
     {
         return PhoneCall::fromArray(self::single($this->client->put('v2/phone-calls/' . $id, self::payload($input))));
+    }
+
+    /**
+     * `DELETE /v2/phone-calls/{id}` - usuwa rozmowę w całości: rekord w module Telefonia
+     * (z podsumowaniem, transkrypcją i sentymentem), powiązania z kontrahentami i notatki
+     * „Telefon" na osi czasu (`DeletedRecord::$notes` mówi, ile). Wymaga API >= 2.37.0.
+     *
+     * Tylko rozmowy zapisane przez API ({@see self::create()}); rozmowa z centrali
+     * telefonicznej = `ValidationException` z kodem `phoneCall.notDeletable`.
+     * Kopia trafia do kosza API na 7 dni (`$restorableUntil`), przywracania rozmów przez
+     * API nie ma. Nagranie leży w systemie źródłowym i tam trzeba je usunąć osobno.
+     * Powtórzone wywołanie na usuniętej rozmowie wraca z `alreadyDeleted = true`.
+     */
+    public function delete(int $id): DeletedRecord
+    {
+        return DeletedRecord::fromResponse($this->client->delete('v2/phone-calls/' . $id));
     }
 }

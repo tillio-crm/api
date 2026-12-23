@@ -5,6 +5,20 @@ z perspektywy konsumenta SDK; wpisy grupowane per wydanie (przy 0.1.0 wszystko
 jest nowe, od kolejnych wydań sekcje Dodane/Zmienione/Naprawione).
 Wersjonowanie: semver (przed 1.0.0 zmiany łamiące = minor).
 
+## [Unreleased]
+
+Dostosowanie do kontraktu API 2.37.0: usuwanie rozmów i SMS-ów. Przybyły dwie trasy (295 z 295).
+
+### Dodane (API 2.37.0)
+- Usuwanie rozmowy: `phoneCalls()->delete($id)` usuwa rekord w całości - z modułu Telefonia
+  (razem z podsumowaniem i transkrypcją), z kartotek kontrahentów i z osi czasu (notatki „Telefon”).
+  Wynik to `DeletedRecord`; nowe pole `DeletedRecord::$notes` mówi, ile notatek usunięto razem
+  z rekordem.
+- Usuwanie SMS-a: `textMessages()->delete($id)` - tak samo dla wiadomości i notatek „SMS”.
+- Obie metody dotyczą rekordów zapisanych przez API; rekord z centrali telefonicznej to
+  `ValidationException` z kodem `phoneCall.notDeletable` / `textMessage.notDeletable`. Kopia
+  trafia do kosza API na 7 dni, powtórzone wywołanie wraca z `alreadyDeleted = true`.
+
 ## [0.18.0] - 2026-12-22
 
 Dostosowanie do kontraktu API 2.36.0: usuwanie notatek i zadań z kopią w koszu API.

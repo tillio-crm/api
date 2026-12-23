@@ -504,6 +504,7 @@ if (version_compare($client->health()['version'], '2.27.0', '>=')) {
 
 | API od | Co dochodzi |
 |---|---|
+| **2.37.0** | usuwanie rozmów i SMS-ów zapisanych przez API razem z notatkami na osi czasu: `phoneCalls()->delete()`, `textMessages()->delete()` (`DeletedRecord::$notes`) |
 | **2.36.0** | usuwanie z kopią w koszu API: `notes()->delete()` i `notes()->restore()` (przywrócenie w ciągu 7 dni, nowe id), `tasks()->delete()` (z podzadaniami); wynik `DeletedRecord` |
 | **2.35.0** | zgłoszenia: wiadomość publiczna widoczna w panelu klienta i komentarz wewnętrzny (`TicketMessageInput::$visibility` = `internal`), prawdziwa widoczność w odczycie (`TicketMessage::$visibility`), załączniki zgłoszenia i wiadomości (`tickets()->attachments()`, `addAttachment()`, `Attachment::$messageId`) |
 | **2.34.0** | pozycje usług na szansie: `pipelineItems()->addService()`, `updateService()`, `deleteService()` (`PipelineItemServiceInput`); ustawienia domyślne pozycji katalogu usług w odczycie i zapisie (`billingPeriodId`, `agreementMonths`, `agreementFixedTerm`, `payInAdvance`, `payDay`, `paymentTermId`... i `defaultTax` w zapisie); `defaultCloseDays` lejka i `reminderDays` etapu |

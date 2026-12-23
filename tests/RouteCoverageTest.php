@@ -52,9 +52,9 @@ final class RouteCoverageTest extends TestCase
 
     public function testRouteCountMatchesContract(): void
     {
-        // Twarda liczba ze specyfikacji (kontrakt 2.36.0). Aktualizacja
+        // Twarda liczba ze specyfikacji (kontrakt 2.37.0). Aktualizacja
         // kontraktu = świadoma zmiana tej liczby RAZEM z wpisem i implementacją.
-        self::assertCount(293, RouteMap::MAP);
+        self::assertCount(295, RouteMap::MAP);
     }
 
     public function testEveryRouteKeyIsWellFormed(): void

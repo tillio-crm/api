@@ -24,6 +24,7 @@ final readonly class DeletedRecord
      * @param int|null             $subtasks        tylko zadania: ile podzadań usunięto razem z zadaniem
      * @param array<string, mixed> $warnings        `info.warnings`, np. `attachments` (CRM nie usunął części plików)
      * @param array<string, mixed> $raw             pełny rekord z API
+     * @param int|null             $notes           tylko rozmowy i SMS-y (API 2.37.0): ile notatek z osi czasu usunięto razem z rekordem
      */
     public function __construct(
         public int $id,
@@ -35,6 +36,7 @@ final readonly class DeletedRecord
         public ?int $subtasks = null,
         public array $warnings = [],
         public array $raw = [],
+        public ?int $notes = null,
     ) {
     }
 
@@ -53,6 +55,7 @@ final readonly class DeletedRecord
             subtasks: Cast::int($row['subtasks'] ?? null),
             warnings: Cast::map($response->info()['warnings'] ?? null),
             raw: $row,
+            notes: Cast::int($row['notes'] ?? null),
         );
     }
 
