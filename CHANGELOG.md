@@ -5,7 +5,7 @@ z perspektywy konsumenta SDK; wpisy grupowane per wydanie (przy 0.1.0 wszystko
 jest nowe, od kolejnych wydań sekcje Dodane/Zmienione/Naprawione).
 Wersjonowanie: semver (przed 1.0.0 zmiany łamiące = minor).
 
-## [Unreleased]
+## [0.19.0] - 2026-12-23
 
 Dostosowanie do kontraktu API 2.37.0: usuwanie rozmów i SMS-ów. Przybyły dwie trasy (295 z 295).
 
@@ -880,7 +880,8 @@ Pierwsze wydanie. Wymaga Tillio API v2 w wersji **co najmniej 2.0.4**
 - Selfcheck z raportem (HTTP 500 z raportem dryfu to wynik, nie awaria),
   `health()`, `whoami()`, `openapi()`, `modules()`.
 
-[Unreleased]: https://github.com/tillio-crm/api/compare/0.18.0...HEAD
+[Unreleased]: https://github.com/tillio-crm/api/compare/0.19.0...HEAD
+[0.19.0]: https://github.com/tillio-crm/api/compare/0.18.0...0.19.0
 [0.18.0]: https://github.com/tillio-crm/api/compare/0.17.0...0.18.0
 [0.17.0]: https://github.com/tillio-crm/api/compare/0.16.0...0.17.0
 [0.16.0]: https://github.com/tillio-crm/api/compare/0.15.0...0.16.0
