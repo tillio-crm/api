@@ -530,7 +530,7 @@ final class TillioClient
      *
      * Retry jest domyślnie WYŁĄCZONE: upload nie jest idempotentny - powtórka po
      * timeoutcie, który w rzeczywistości doszedł, zostawiłaby w CRM drugi plik
-     * (API nie ma DELETE, śmieć zostaje na zawsze).
+     * (pojedynczego załącznika API nie usuwa, śmieć zostaje na zawsze).
      *
      * @param array<string, scalar>     $fields pola formularza (nazwa => wartość)
      * @param array<string, FileUpload> $files  pliki (nazwa pola, typowo `file` => plik)

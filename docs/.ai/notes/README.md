@@ -71,6 +71,8 @@ sklejać adres samodzielnie.
 | "z załącznikiem plik.pdf" | osobne `addAttachment(noteId, ...)` | najpierw `create()`, potem upload (patrz Warianty) |
 | "przypnij kontakt Jan Kowalski" | `contactIds: [id]` albo `addContact(noteId, id)` | `contacts()->list([...])`, dopasuj osobę (API >= 2.8.0) |
 | "podepnij pod szansę / pod usługę" | `pipelineItemId` / `serviceId` | `pipelineItems()->list(['contractorId' => ...])`, `services()->list(['contractorId' => ...])` - musi być ten sam kontrahent |
+| "usuń tę notatkę" | `delete(noteId)` | id z `notes()->list([...])`; potwierdź z użytkownikiem, którą (API >= 2.36.0, patrz Warianty) |
+| "przywróć usuniętą notatkę" | `restore(noteId)` | id USUNIĘTEJ notatki, do 7 dni od usunięcia (API >= 2.36.0) |
 
 Rozwiązywanie `contractorId` z nazwy albo NIP-u ma własne pułapki (duplikaty,
 brak kartoteki) - szczegóły w playbooku kontrahentów. Tu używamy go w
@@ -238,8 +240,34 @@ $current = $client->notes()->contacts($result->id);   // list<NoteContact>
 $client->notes()->removeContact($result->id, $jan->id);   // void
 ```
 
+### Usunięcie i przywrócenie notatki (API >= 2.36.0)
+
+```php
+// Usunięcie: notatka z załącznikami od razu znika z CRM i z API. Przed usunięciem
+// API zapisuje kopię w koszu API i wpis w dzienniku usunięć instancji.
+$deleted = $client->notes()->delete($noteId);   // DeletedRecord
+$deleted->restorableUntil;   // do kiedy da się przywrócić (7 dni)
+$deleted->alreadyDeleted;    // true = usunięta wcześniej przez API (powtórzone wywołanie)
+$deleted->warnings;          // np. ['attachments' => ...], gdy CRM nie usunął części plików
+
+// Przywrócenie w ciągu 7 dni: notatka wraca pod NOWYM id.
+$restored = $client->notes()->restore($noteId);   // WriteResult
+$newNoteId = $restored->id;
+$restored->warnings;         // pola albo pliki pominięte przy przywracaniu
+```
+
 ## Pułapki
 
+- **Usunięcie jest natychmiastowe, a przywrócenie daje nowe id.** `delete()` nie
+  pyta - potwierdź z użytkownikiem, którą notatkę usuwasz. `restore()` zakłada
+  notatkę od nowa (treść, daty, autor, kontakty, pola niestandardowe, załączniki),
+  więc stare id przestaje istnieć, a CRM uruchomi automatyzacje „dodano notatkę"
+  ponownie. Nie wracają powiązania z mailem, rozmową i wydarzeniem kalendarza.
+  Po 7 dniach `restore()` to `ApiException` 410 `trash.expired`, drugie
+  przywrócenie 409 `trash.alreadyRestored`.
+- **Notatka rozmowy albo SMS-a.** Usunięcie samej notatki zostawia rekord rozmowy
+  w module Telefonia. Żeby usunąć całość, użyj `phoneCalls()->delete()` albo
+  `textMessages()->delete()` (API >= 2.37.0) - zabierają notatki ze sobą.
 - **`contractorId` jest w ŚCIEŻCE, nie w input.** To pierwszy argument
   `create($contractorId, $input)`; w `NoteInput` takiego pola nie ma. Notatki nie
   zapisuje się "w powietrzu" - zawsze u konkretnego kontrahenta.

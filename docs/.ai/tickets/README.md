@@ -10,10 +10,12 @@ wspolne wzorce z [ai_integration.md](../ai_integration.md) (zwlaszcza
 
 Zgloszenie tworzy sie przez `TicketInput`. Przy tworzeniu API WYMAGA tylko
 `title` (string). Reszta jest opcjonalna. Wiadomosc w watku tworzy sie przez
-`TicketMessageInput` i WYMAGA `text`; jej `visibility` to `public` (widoczna
-dla klienta, domyslnie). Wartosc `internal` (komentarz wewnetrzny) API
-rezerwuje pod przyszle wydanie - od API 2.14.0 zawsze konczy sie 422
-(patrz Pulapki).
+`TicketMessageInput` i WYMAGA `text`; jej `visibility` to `public` (korespondencja
+z klientem, domyslnie) albo `internal` (komentarz wewnetrzny zespolu, tylko w CRM).
+Obie wartosci dzialaja od API 2.35.0 - na starszym API `internal` to 422,
+a `public` zapisywalo sie w CRM jak komentarz wewnetrzny (patrz Pulapki).
+Wiadomosc `public` w zgloszeniu z panelem klienta (`clientPanelUrl`) klient
+widzi w panelu. Pliki dodaje `addAttachment()` - do zgloszenia albo do wiadomosci.
 
 Klluczowa konsekwencja: status, etap i zrodlo zgloszenia (`ticketStatusId`,
 `ticketStageId`, `ticketSourceId`) API przyjmuje TYLKO przy tworzeniu. Po
@@ -54,13 +56,13 @@ Pelna lista pol input-DTO: `src/Dto/TicketInput.php` i
 | pole | typ | po co |
 |---|---|---|
 | `text` | string | tresc wiadomosci. WYMAGANE. |
-| `visibility` | 'public' \| 'internal' | `public` = widoczna dla klienta (domyslnie). `internal` od API 2.14.0 zawsze 422 - nie uzywaj (patrz Pulapki). |
+| `visibility` | 'public' \| 'internal' | `public` = korespondencja z klientem, widoczna w CRM i w panelu klienta (domyslnie). `internal` = komentarz wewnetrzny, tylko w CRM. Wymaga API >= 2.35.0 (patrz Pulapki). |
 | `date` | string | data wiadomosci przy imporcie historycznym, ISO 8601. |
-| `creatorUserId` | int | autor wiadomosci (domyslnie uzytkownik klucza API). Id przez `resolveUserId()`. |
+| `creatorUserId` | int | autor-uzytkownik (odpowiedz zespolu). Bez niego i bez nadawcy autorem jest uzytkownik klucza API. Id przez `resolveUserId()`. |
 | `subject` | string | temat wiadomosci (np. dla korespondencji e-mail). |
-| `fromName` | string | nazwa nadawcy (dla wiadomosci przychodzacej spoza CRM). |
-| `fromEmail` | string | e-mail nadawcy. |
-| `contactId` | int | osoba kontaktowa powiazana z wiadomoscia. |
+| `fromName` | string | nazwa nadawcy. Podana BEZ `creatorUserId` = wiadomosc OD KLIENTA (podpisana nadawca w CRM i w panelu). |
+| `fromEmail` | string | e-mail nadawcy (jak `fromName`). |
+| `contactId` | int | osoba kontaktowa, od ktorej pochodzi wiadomosc (jak `fromName`). |
 | `replyToMessageId` | int | id wiadomosci, na ktora to jest odpowiedz. |
 
 ### Istotne pola odczytu (`Ticket`)
@@ -73,7 +75,7 @@ Pelna lista pol input-DTO: `src/Dto/TicketInput.php` i
 | `estimatedTime` | int | szacowany czas (ustawiany po stronie CRM, `TicketInput` go nie przyjmuje). |
 | `uuId` | string | zewnetrzny identyfikator zgloszenia wg kontraktu (pole `uuId`). |
 | `clientPanelUrl` | string | link do panelu klienta, jesli zalozony. |
-| `lastResponseAt` | string | data ostatniej odpowiedzi. |
+| `lastResponseAt` | string | data ostatniej odpowiedzi liczona przez CRM (mail z CRM, wiadomosc klienta z panelu). Wiadomosci z API jej NIE zmieniaja - `null` nie znaczy pustego watku. |
 | `url` | string | link do zgloszenia w CRM. |
 
 ## Mapowanie intencji uzytkownika na dane API
@@ -88,7 +90,9 @@ Pelna lista pol input-DTO: `src/Dto/TicketInput.php` i
 | "z e-maila" / "zrodlo telefon" | `ticketSourceId` | `findByName($client->dictionaries()->ticketSources(), 'Telefon')` |
 | "dotyczy uslugi X" | `serviceId` | `services()->list([...])` (patrz playbook uslug) |
 | "odpisz klientowi: ..." | wiadomosc `public` | `addMessage($ticketId, new TicketMessageInput(text: ..., visibility: 'public'))` |
-| "dopisz wewnetrzna notatke: ..." | NIE wiadomosc w watku | powiedz uzytkownikowi, ze API nie zapisuje jeszcze komentarzy wewnetrznych; zaproponuj notatke u kontrahenta (`notes()->create()`, playbook notes) |
+| "dopisz wewnetrzna notatke: ..." | wiadomosc `internal` | `addMessage($ticketId, new TicketMessageInput(text: ..., visibility: 'internal'))` (API >= 2.35.0) |
+| "klient napisal: ..." (wiadomosc od klienta) | wiadomosc `public` z nadawca | `new TicketMessageInput(text: ..., fromName: ..., fromEmail: ...)` BEZ `creatorUserId` |
+| "dolacz plik do zgloszenia / do odpowiedzi" | upload | `addAttachment($ticketId, FileUpload::fromPath(...), messageId: $message->id)` (API >= 2.35.0) |
 
 ## Scenariusz flagowy: zgloszenie od kontrahenta z odpowiedzia dla klienta
 
@@ -152,34 +156,72 @@ oraz to, ze odpowiedz jest widoczna dla klienta. `WriteResult` niesie tez
 // Lista wiadomosci zgloszenia (bez stronicowania).
 $messages = $client->tickets()->messages($ticketId);   // list<TicketMessage>
 foreach ($messages as $m) {
-    // $m->visibility to 'public' albo 'internal' (komentarze zalozone w CRM) -
-    // odfiltruj, co pokazujesz.
+    // $m->visibility to 'public' (korespondencja z klientem) albo 'internal'
+    // (komentarz zespolu) - prawdziwa wartosc od API 2.35.0, starsze API zwracalo
+    // zawsze 'public'. Odfiltruj, co pokazujesz klientowi.
     echo "[{$m->visibility}] {$m->text}\n";
 }
 ```
 
-### Notatka wewnetrzna zespolu
-
-API nie zapisuje jeszcze komentarzy wewnetrznych zgloszen: `visibility: 'internal'`
-od API 2.14.0 zawsze konczy sie 422 `ticket.internalMessagesUnavailable`. NIE
-przelaczaj na `public` - tresc dla zespolu trafilaby do klienta. Powiedz
-uzytkownikowi, ze tego nie da sie zapisac w watku, i zaproponuj notatke
-u kontrahenta zgloszenia:
+### Komentarz wewnetrzny zespolu (API >= 2.35.0)
 
 ```php
-use TillioCrm\Api\Dto\NoteInput;
-
-$noteTypeId = findByName($client->dictionaries()->noteTypes(), 'Notatka');
-if ($noteTypeId === null) {
-    throw new RuntimeException('Nie znaleziono typu notatki - dopytaj, ktory uzyc.');
-}
-
-// Notatka u kontrahenta nie jest widoczna w watku klienta.
-$client->notes()->create($contractor->id, new NoteInput(
-    noteTypeId: $noteTypeId,
-    title: "Zgloszenie #{$ticketId}",
-    body: '<p>Klient zglosil to telefonicznie.</p>',
+// Widoczny tylko w CRM, nie trafia do panelu klienta. Autor: creatorUserId
+// albo uzytkownik klucza API.
+$client->tickets()->addMessage($ticketId, new TicketMessageInput(
+    text: 'Klient dzwonil drugi raz, sprawa pilna.',
+    visibility: 'internal',
 ));
+```
+
+Na API < 2.35.0 to 422 `ticket.internalMessagesUnavailable`. NIE przelaczaj
+wtedy na `public` - tresc dla zespolu trafilaby do klienta. Sprawdz
+`$client->health()['version']` i powiedz uzytkownikowi, ze instancja tego nie
+obsluguje.
+
+### Wiadomosc od klienta i odpowiedz w panelu klienta (API >= 2.35.0)
+
+```php
+// Wiadomosc OD KLIENTA (np. z wlasnego portalu): nadawca zamiast creatorUserId.
+// W CRM i w panelu klienta jest podpisana nadawca, nie uzytkownikiem klucza.
+$fromClient = $client->tickets()->addMessage($ticketId, new TicketMessageInput(
+    text: 'Dosylam zrzut ekranu z bledem.',
+    fromName: 'Jan Kowalski',
+    fromEmail: 'jan.kowalski@przyklad.example',
+));
+
+// Gdy zgloszenie ma panel klienta, a panel wiadomosci nie przyjal, zapis w CRM
+// zostaje, a powod wraca w ostrzezeniu.
+if (isset($fromClient->warnings['clientPanel'])) {
+    // pokaz uzytkownikowi: wiadomosc jest w CRM, klient jej w panelu nie widzi
+}
+```
+
+API nie wysyla maila - wysylka to osobna operacja (`mail()`).
+
+### Zalaczniki zgloszenia i wiadomosci (API >= 2.35.0)
+
+```php
+use TillioCrm\Api\Dto\Attachment;
+use TillioCrm\Api\Transport\FileUpload;
+
+// Plik POD wiadomoscia: przy wiadomosci public w zgloszeniu z panelem klienta
+// klient widzi go takze w panelu. Limit CRM: 25 MB. Upload multipart, BEZ retry.
+$upload = $client->tickets()->addAttachment(
+    $ticketId,
+    FileUpload::fromPath('/sciezka/zrzut-ekranu.png'),
+    messageId: $fromClient->id,
+);
+$attachment = Attachment::fromArray($upload->data);
+
+// Bez messageId plik laduje wprost na zgloszeniu (tylko w CRM).
+$client->tickets()->addAttachment($ticketId, FileUpload::fromPath('/sciezka/umowa.pdf'));
+
+// Wszystkie pliki zgloszenia, takze z maili i z panelu klienta.
+foreach ($client->tickets()->attachments($ticketId) as $file) {
+    // $file->messageId === null => plik dodany wprost do zgloszenia
+    // $file->downloadUrl zyje ok. minuty - pobierz od razu przez $client->download()
+}
 ```
 
 ### Etap zgloszenia z procesu obslugi
@@ -212,11 +254,21 @@ $client->tickets()->create(new TicketInput(
 - **Status/etap/zrodlo tylko przy tworzeniu.** `ticketStatusId`, `ticketStageId`,
   `ticketSourceId`, `createClientPanel`, `creatorUserId` PUT odrzuca. Po
   utworzeniu status i etap zmienia proces obslugi zgloszen, nie `update()`.
-- **`internal` nie dziala.** Od API 2.14.0 wiadomosc `internal` zawsze konczy
-  sie 422 `ticket.internalMessagesUnavailable`. Na STARSZEJ instancji
-  z komentarzami zgloszen byla zapisywana jako zwykla - WIDOCZNA dla klienta -
-  wiec tam nie wysylaj `internal` z trescia tylko dla zespolu. Nigdy nie
-  przelaczaj cicho na `public` (patrz Warianty).
+- **Widocznosc wiadomosci zalezy od wersji API.** Od 2.35.0 `public` jest
+  w CRM wiadomoscia publiczna i trafia do panelu klienta, a `internal` zapisuje
+  komentarz wewnetrzny. Na API 2.14.0 - 2.34.0 `internal` konczy sie 422
+  `ticket.internalMessagesUnavailable`, a `public` zapisywalo sie w CRM jak
+  komentarz wewnetrzny i klient go nie widzial. Nigdy nie przelaczaj cicho
+  `internal` na `public` - tresc dla zespolu trafilaby do klienta.
+- **`public` wychodzi poza CRM.** W zgloszeniu z panelem klienta tresc od razu
+  widzi klient - nie wysylaj tak notatek roboczych. Sprawdz `clientPanelUrl`
+  i `warnings['clientPanel']` w wyniku.
+- **`lastResponseAt` nie znaczy "ostatnia wiadomosc".** Liczy je CRM (mail
+  z CRM, wiadomosc klienta z panelu); wiadomosci z API go nie zmieniaja. Kto
+  odpisal ostatni, sprawdzaj w `messages()`.
+- **Zalacznik zgloszenia: limit 25 MB i brak retry.** `addAttachment()` idzie
+  multipartem; po bledzie sieci sprawdz `attachments()` przed ponowieniem.
+  `messageId` musi nalezec do tego zgloszenia (inaczej 422).
 - **`ticketStageId` to etap w procesie, nie globalny slownik.** Bierz go ze
   `stages` procesu z `dictionaries()->ticketProcesses()`, nie zgaduj liczby.
 - **Nie zgaduj `ownerUserId`.** Kilku pracownikow moze miec to samo nazwisko -

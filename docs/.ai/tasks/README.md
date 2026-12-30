@@ -36,6 +36,7 @@ na id (patrz niżej).
 | "otaguj jako #bug" | `taskTagIds` (API >= 2.21.0) | `findByName($client->dictionaries()->taskTags(), '#bug')`; w `update()` podaj KOMPLET tagów |
 | "zadania z tagiem #bug" | filtr `taskTagId` | `tasks()->list(['taskTagId' => $tagId])` (jeden tag na żądanie) |
 | "prowadzący: Piotr" | `ownerUserId` | `resolveUserId()` jak wykonawcy |
+| "usuń to zadanie" | `delete(taskId)` | id z `tasks()->list([...])`; potwierdź z użytkownikiem (API >= 2.36.0, patrz Warianty) |
 
 ## Scenariusz flagowy: zadanie dla wielu osób z zespołu
 
@@ -213,6 +214,17 @@ use TillioCrm\Api\Transport\FileUpload;
 $client->tasks()->addAttachment($taskId, FileUpload::fromPath('/sciezka/do/plik.pdf'));
 ```
 
+### Usunięcie zadania (API >= 2.36.0)
+
+```php
+// Zadanie znika RAZEM Z PODZADANIAMI, komentarzami i zalacznikami.
+// Kopia lezy w koszu API 7 dni; przywracania zadan przez API jeszcze nie ma.
+$deleted = $client->tasks()->delete($taskId);   // DeletedRecord
+$deleted->subtasks;          // ile podzadan usunieto razem z zadaniem
+$deleted->restorableUntil;
+$deleted->alreadyDeleted;    // true = usuniete wczesniej przez API (powtorzone wywolanie)
+```
+
 ### Szablon zadania (API >= 2.4.0)
 
 Jeśli w instancji są szablony zadań, możesz je wypisać i użyć jako punktu
@@ -232,6 +244,10 @@ konczy sie 403, a na instancji < 2.23.0 trasa odczytu nie istnieje (405).
 
 ## Pułapki
 
+- **`delete()` zabiera podzadania i nie ma przywracania przez API.** Przed
+  usunięciem sprawdź, czy zadanie ma podzadania, i potwierdź z użytkownikiem.
+  Kopia leży w koszu API 7 dni - w tym czasie dane odtwarza administrator Tillio,
+  SDK nie ma `tasks()->restore()`. Brak uprawnienia do usuwania = 403.
 - **`assignedUserIds` jest wymagane i niepuste.** Zadanie bez wykonawcy = 422.
   Zawsze rozwiąż przynajmniej jedną osobę przed `create()`.
 - **Nie zgaduj `userId`.** Kilku pracowników może mieć to samo nazwisko -

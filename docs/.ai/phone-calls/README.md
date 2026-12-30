@@ -89,6 +89,7 @@ Pelna lista: `src/Dto/PhoneCall.php` i `src/Dto/PhoneCallInput.php`.
 | "rozmowe prowadzil Jan Kowalski" | `userId` | `resolveUserId($client, 'Jan', 'Kowalski')` |
 | "z systemu Tillio Calls, rozmowa call-abc123" | `source`, `sourceId` | stale identyfikatory z systemu zrodlowego |
 | "o 10:15 dzisiaj" | `startedAt` | sformatuj do ISO 8601 (`DATE_ATOM`) |
+| "usun te rozmowe" (np. prywatna) | `delete(callId)` | id z `list(['source' => ..., 'sourceId' => ...])`; potwierdz z uzytkownikiem (API >= 2.37.0, patrz Warianty) |
 
 ## Scenariusz flagowy: zapis rozmowy z systemu telefonii
 
@@ -220,6 +221,21 @@ $client->phoneCalls()->update($call->id, new PhoneCallInput(
 $client->phoneCalls()->update($call->id, ['sentiment' => null, 'transcription' => null]);
 ```
 
+### Usuniecie rozmowy (API >= 2.37.0)
+
+```php
+// Usuwa rozmowe W CALOSCI: rekord w module Telefonia (z podsumowaniem,
+// transkrypcja i sentymentem), powiazania z kontrahentami i notatki "Telefon"
+// z osi czasu. Kopia lezy w koszu API 7 dni; przywracania rozmow przez API nie ma.
+$deleted = $client->phoneCalls()->delete($call->id);   // DeletedRecord
+$deleted->notes;             // ile notatek usunieto razem z rozmowa
+$deleted->restorableUntil;
+$deleted->alreadyDeleted;    // true = usunieta wczesniej przez API (powtorzone wywolanie)
+```
+
+Nagranie lezy w systemie zrodlowym (API trzyma tylko `recordingCallId`) -
+usun je tam osobno.
+
 ### Przypiecie do konkretnego kontrahenta z nazwy
 
 Gdy uzytkownik wskazuje firme z nazwy zamiast polegac na lookup po numerze:
@@ -242,6 +258,12 @@ $userId = resolveUserId($client, 'Jan', 'Kowalski');
 
 ## Pulapki
 
+- **`delete()` dziala tylko na rozmowach zapisanych przez API.** Rozmowa
+  z centrali telefonicznej (inny `provider` niz `TillioCalls`) to
+  `ValidationException` z kodem `phoneCall.notDeletable` - wrocilaby przy
+  nastepnej synchronizacji. Usuniecie samej notatki (`notes()->delete()`) NIE
+  usuwa rozmowy: rekord zostaje w module Telefonia z podsumowaniem i transkrypcja.
+  Zeby zniknelo wszystko, usuwaj rozmowe, nie notatke.
 - **`create()` zwraca `PhoneCall`, nie `WriteResult`.** Nie szukaj `->created`
   ani `->isDuplicate()`. Idempotencje ogarniasz sam, sprawdzajac istniejacy
   rekord po `source` + `sourceId` przed zapisem.

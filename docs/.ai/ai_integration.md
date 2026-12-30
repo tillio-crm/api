@@ -156,6 +156,30 @@ Wyjątki od `WriteResult`: `users()->create()` zwraca `CreatedUser` (z hasłem
 startowym), `stocks()->update()` zwraca `Stock`, część odczytów zwraca DTO
 wprost. Zawsze potwierdź typ zwrotny w sygnaturze metody zasobu.
 
+### Usuwanie rekordów - `DeletedRecord` i kosz API (API >= 2.36.0)
+
+Usuwać przez API da się: notatki (`notes()->delete()`), zadania
+(`tasks()->delete()`, razem z podzadaniami), a od API 2.37.0 rozmowy i SMS-y
+zapisane przez API (`phoneCalls()->delete()`, `textMessages()->delete()`, razem
+z notatkami na osi czasu). Kontrahentów, kontaktów, leadów, szans, zgłoszeń,
+projektów i zamówień API nie usuwa.
+
+Każda z tych metod zwraca `DeletedRecord`:
+
+- `->deleted` (`bool`), `->alreadyDeleted` (`bool`) - `true` przy powtórzonym
+  wywołaniu na rekordzie usuniętym wcześniej przez API; to nie jest błąd,
+- `->deletedAt`, `->restorableUntil` - kiedy usunięto i do kiedy kopia leży
+  w koszu API (7 dni),
+- `->attachments`, `->subtasks` (zadania), `->notes` (rozmowy i SMS-y) - co
+  poszło razem z rekordem,
+- `->warnings` - np. `attachments`, gdy CRM nie usunął części plików.
+
+Usunięcie jest natychmiastowe: rekord znika z CRM i z API. Przed usunięciem API
+zapisuje kopię (kosz API) i wpis w dzienniku usunięć instancji. Przywrócić przez
+API da się tylko notatkę (`notes()->restore($id)`, nowe id); pozostałe rekordy
+odtwarza z kopii administrator Tillio. Zawsze potwierdź z użytkownikiem, co
+usuwasz - nie usuwaj „przy okazji".
+
 ### Przejścia statusów robi się dedykowaną metodą, nie zapisem pola
 
 Tam, gdzie CRM prowadzi historię, API ma osobną trasę i zwykły `update()` odbija
@@ -302,13 +326,13 @@ z gotowym kodem, warianty i pułapki):
 
 | Domena | Playbook | Typowe polecenia użytkownika |
 |---|---|---|
-| Zadania | [tasks/README.md](tasks/README.md) | "dodaj zadanie dla X, Y i Z", "przydziel zadanie z terminem" |
+| Zadania | [tasks/README.md](tasks/README.md) | "dodaj zadanie dla X, Y i Z", "przydziel zadanie z terminem", "usuń zadanie" |
 | Kontrahenci | [contractors/README.md](contractors/README.md) | "dodaj kontrahenta", "znajdź firmę po NIP", "zaktualizuj adres" |
 | Kontakty | [contacts/README.md](contacts/README.md) | "dodaj osobę kontaktową", "podepnij kontakt do firmy" |
-| Notatki | [notes/README.md](notes/README.md) | "zapisz notatkę u kontrahenta", "dodaj notatkę z załącznikiem" |
+| Notatki | [notes/README.md](notes/README.md) | "zapisz notatkę u kontrahenta", "dodaj notatkę z załącznikiem", "usuń notatkę", "przywróć usuniętą notatkę" |
 | Leady | [leads/README.md](leads/README.md) | "dodaj leada", "zarejestruj zapytanie z formularza bez dubla", "dopisz notatkę do leada", "zakwalifikuj leada" |
 | Szanse sprzedaży | [pipeline-items/README.md](pipeline-items/README.md) | "dodaj szansę w lejku", "przesuń na etap", "oznacz jako wygraną", "dopisz notatkę do szansy" |
-| Zgłoszenia | [tickets/README.md](tickets/README.md) | "utwórz zgłoszenie", "dopisz wiadomość do ticketa" |
+| Zgłoszenia | [tickets/README.md](tickets/README.md) | "utwórz zgłoszenie", "dopisz wiadomość do ticketa", "dodaj komentarz wewnętrzny", "dołącz plik do zgłoszenia" |
 | Projekty | [projects/README.md](projects/README.md) | "załóż projekt dla klienta" |
 | Usługi | [services/README.md](services/README.md) | "dodaj usługę kontrahentowi z katalogu" |
 | Katalog usług | [service-catalog/README.md](service-catalog/README.md) | "dodaj pozycję do katalogu usług" |
@@ -322,8 +346,8 @@ z gotowym kodem, warianty i pułapki):
 | Użytkownicy | [users/README.md](users/README.md) | "załóż konto pracownikowi" |
 | Słowniki | [dictionaries/README.md](dictionaries/README.md) | "znajdź id statusu/typu po nazwie", "dodaj wpis słownika" |
 | Poczta | [mail/README.md](mail/README.md) | "wyślij mail z załącznikiem", "użyj szablonu" |
-| Połączenia | [phone-calls/README.md](phone-calls/README.md) | "zapisz połączenie telefoniczne", "historia rozmów kontrahenta" |
-| SMS | [text-messages/README.md](text-messages/README.md) | "wyślij SMS-a do klienta", "zapisz wiadomość SMS" |
+| Połączenia | [phone-calls/README.md](phone-calls/README.md) | "zapisz połączenie telefoniczne", "historia rozmów kontrahenta", "usuń rozmowę z notatkami" |
+| SMS | [text-messages/README.md](text-messages/README.md) | "wyślij SMS-a do klienta", "zapisz wiadomość SMS", "usuń SMS-a z notatkami" |
 | Lookup po numerze i adresie | [lookup/README.md](lookup/README.md) | "kto dzwoni z tego numeru", "znajdź kontakt po telefonie", "kto pisze z tego adresu" |
 | Integracje | [integrations/README.md](integrations/README.md) | "sprawdź dostępne integracje", "dane integracji instancji" |
 | Baza wiedzy | [wiki/README.md](wiki/README.md) | "dodaj wpis do wiki" |

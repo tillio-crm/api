@@ -81,6 +81,7 @@ Pelna lista: `src/Dto/TextMessage.php` i `src/Dto/TextMessageInput.php`.
 | "przypnij do kontrahenta Acme" | `contractorId` | `lookup()->phone($remoteNumber)` albo `contractors()->list(['name' => 'Acme'])` |
 | "kto to napisal" | `contactId` | `lookup()->phone($remoteNumber)`, pole `contacts` (patrz playbook [lookup](../lookup/README.md)) |
 | "z systemu Tillio Calls, wiadomosc call-abc123" | `source`, `sourceId` | stale identyfikatory ze zdarzenia |
+| "usun tego SMS-a" (np. prywatny) | `delete(messageId)` | id z `list(['source' => ..., 'sourceId' => ...])`; potwierdz z uzytkownikiem (API >= 2.37.0, patrz Warianty) |
 
 ## Scenariusz flagowy: zapis przychodzacego SMS z bramki
 
@@ -196,8 +197,24 @@ if ($contractor === null) {
 // ... podaj contractorId: $contractor->id w TextMessageInput
 ```
 
+### Usuniecie wiadomosci (API >= 2.37.0)
+
+```php
+// Usuwa SMS W CALOSCI: rekord w module Telefonia (z trescia), powiazania
+// z kontrahentami i notatki "SMS" z osi czasu. Kopia lezy w koszu API 7 dni;
+// przywracania przez API nie ma.
+$deleted = $client->textMessages()->delete($message->id);   // DeletedRecord
+$deleted->notes;             // ile notatek usunieto razem z wiadomoscia
+$deleted->alreadyDeleted;    // true = usunieta wczesniej przez API (powtorzone wywolanie)
+```
+
 ## Pulapki
 
+- **`delete()` dziala tylko na wiadomosciach zapisanych przez API.** SMS z bramki
+  synchronizowanej przez CRM (inny `provider` niz `TillioCalls`) to
+  `ValidationException` z kodem `textMessage.notDeletable`. Usuniecie samej
+  notatki (`notes()->delete()`) NIE usuwa wiadomosci - rekord z trescia zostaje
+  w module Telefonia. Zeby zniknelo wszystko, usuwaj wiadomosc, nie notatke.
 - **`create()` zwraca `TextMessage`, nie `WriteResult`.** Idempotencje ogarniasz
   sam, sprawdzajac istniejacy rekord po `source` + `sourceId` przed zapisem.
 - **`source` + `sourceId` to klucz idempotencji.** Retry webhooka zaloży drugi
